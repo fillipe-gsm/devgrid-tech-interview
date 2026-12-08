@@ -1,0 +1,3 @@
+Please find attached an anonymized trip-level dataset from our ride-hailing operations. It covers ~5,500 ride requests with details on timing, location, pricing, and status. We would like you to explore the data and share insights that could help us optimise our ride-hailing operations - the specific angle and approach are entirely up to you. Optional - Feel free to try out SimPy or any other basic simulator, if you want.
+
+Take your time with it (aim to spend no more than 3-4 hours on it) and come prepared to walk us through your approach and findings in the next round.
