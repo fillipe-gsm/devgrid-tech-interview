@@ -143,3 +143,22 @@ There is also no counterfactual record of what would have happened under a diffe
 
 The most defensible initial direction is to use the transcript's **revenue-per-hour** objective as the north star, then be explicit that this extract only permits proxy denominators and operational diagnostics. Any proxy should be named precisely—for example, “fare per observed engaged hour”—and not presented as true driver revenue per online hour.
 
+## Suggested direction
+
+### Assumptions
+
+* We consider `trip_price_in_pound` the main response variable we want to maximize. We can consider it the "driver's income from the trip", regardless if is liquid, there is a commission sent to Bolt etc.
+* I talked with some Uber drivers in Brazil, and the indicator they value the most is actually "price per distance". Some even had a heuristic in mind such that, if a trip was paying lower than, say, R$2,00/km, they would ignore or reject the request.
+    * We can create a new column `trip_price_per_mile_in_pound` dividing it by the `distance_in_miles`. I am aware this excludes the idle trip between the current location and the pickup point, but I am not sure if they are paid for this anyway.
+    * We can still add a `trip_price_per_duration_in_pound` to get a closer "revenue per online hour" using the `inroute_duration_in_min` plus the `ride_duration_in_min`, which takes the idle trip time. We could have both for analysis.
+* Vehicle idle time can be considered in a second analysis as you said.
+
+### Analyses
+
+I think we can try to answer two different questions:
+
+* among the `Finished` trips, which independent variable(s) seems to affect the revenue (all three defined above) the most? Like `category`, `vehicle_model`, or (my main beliefs) trip distance or duration and idle trip time (`inroute_duration_in_min`)?
+* While trying to maximize revenue of completed trips is fun, we may try to investigate what parameters affect a trip's conclusion or not. I believe with more accepted trips the total revenue is bigger, even if the revenue per distance/duration may be smaller.
+    * We can create a new response variable "trip_concluded" (or use the `status` as response variable)
+    * My suspicions are (i) too short trips are not worth the idle trip time, (ii) depending on the time, traffic may be worse and some drivers may reject specific locations, (iii) or even the drop-off locations, as this one may be related to desolate places. The latter is harder to analyze as it is a continuous variable given as a string, so we would likely need some extra processing like dividing the map into "zones" (Uber hexagon h3 maybe?)
+    * I realize the trip distance/time is not provided for unfinished trips. We may be able to overcome this by picking these metrics elsewhere, say, from an Open Source Routing Machine distance calculator. I realize this excludes traffic time, but it is better than nothing.
