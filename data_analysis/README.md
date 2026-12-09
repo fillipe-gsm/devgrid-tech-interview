@@ -4,7 +4,9 @@ This directory is separate from `../data_tidying/`. Its input is a copy of the t
 
 ## Input
 
-`input/completed_trips_tidy.csv` is copied from `../data_tidying/output/completed_trips_tidy.csv` after the tidying script has run.
+`input/completed_trips_tidy.csv` is the original copy from `../data_tidying/output/completed_trips_tidy.csv`.
+
+The association screen now uses `input/completed_trips_h3_res6.csv`, copied from `../spatial_features/output/completed_trips_h3_res6.csv`. It contains the same tidy rows and fields plus `pickup_h3_res6` and `dropoff_h3_res6`. This preserves the separation between tidying, spatial enrichment, and analysis.
 
 ## Preliminary association screen
 
@@ -33,6 +35,8 @@ eta_squared = max(0, (H - groups + 1) / (n - groups))
 ```
 
 Eta-squared is the primary categorical screening effect size. Source levels with fewer than 20 observations are pooled into `Other (source level n < 20)` only for this preliminary screen. Group summaries provide sample sizes, means, medians, and quartiles to prevent a test result being interpreted without its underlying groups.
+
+The resolution-6 pickup and dropoff H3 IDs are nominal categorical variables: their string order has no numerical meaning. They represent spatial bins rather than ordinal neighbourhoods. Even at resolution 6, many cells are sparse and are therefore pooled by the screening rule. H3 effect sizes should be interpreted cautiously because categorical screens with multiple spatial groups can capitalize on sample-specific cell differences; maps, cell sample sizes, and later multivariable/spatial validation remain necessary.
 
 ### Multiple testing and interpretation
 

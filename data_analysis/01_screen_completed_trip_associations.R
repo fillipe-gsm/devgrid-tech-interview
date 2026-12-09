@@ -15,7 +15,7 @@ if (length(script_arg) != 1) {
 
 script_path <- normalizePath(sub("^--file=", "", script_arg))
 project_dir <- dirname(script_path)
-input_path <- file.path(project_dir, "input", "completed_trips_tidy.csv")
+input_path <- file.path(project_dir, "input", "completed_trips_h3_res6.csv")
 output_dir <- file.path(project_dir, "output")
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -53,7 +53,9 @@ categorical_predictors <- c(
   "payment_type",
   "is_scheduled",
   "trip_hour",
-  "booking_day_of_week"
+  "booking_day_of_week",
+  "pickup_h3_res6",
+  "dropoff_h3_res6"
 )
 
 # Levels smaller than this are pooled only for the preliminary categorical

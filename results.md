@@ -19,7 +19,17 @@ I believe we should keep this data anyway as there are no compelling reasons to 
 
 In any case, the 3 trips with incomplete event history should be removed anyway as they do not allow the computation of revenue per distance or per engaged hour, so we remain with only one zero fare trip.
 
-### Data analysis
+### Pre-processing
+
+I decided to augment the original data with more information that can (possibly) help explaining the expected revenue. The added information should be computed from the existing ones.
+
+#### Uber h3 cells
+
+The pickup and drop-off coordinates are used in the next section as numerical predictors to revenue. They have a bit of usefulness like "higher latitude values mean more to the north" and so on, but this may not be intuitive for us.
+
+Hence, I proposed to make use of Uber H3 cells to define "neighborhood-like" zones. With this, _maybe_ we can explain that some pickup or drop-off regions are better for revenue.
+
+### Data Analysis
 
 There are a bunch of independent variables that could have an association with the revenues we are considering. Hence, instead of just blindly plotting a huge number of scatterplots and losing focus, we decided to do automated correlation tests and sort their results.
 
@@ -129,6 +139,26 @@ Just like before, bigger trip distances mean smaller values, which also make sen
 Strongest categorical association:
 
  - Category: eta-squared ≈ 0.274 (large effect)
+
+##### H3 cells association results
+
+ ┌─────────────────────────┬──────────────┬─────────────┬───────────────────────────────────┐
+ │ Response                │ H3 predictor │ Eta-squared │ Rank among categorical predictors │
+ ├─────────────────────────┼──────────────┼─────────────┼───────────────────────────────────┤
+ │ Total fare              │ Dropoff cell │ 0.101       │ 4                                 │
+ ├─────────────────────────┼──────────────┼─────────────┼───────────────────────────────────┤
+ │ Total fare              │ Pickup cell  │ 0.081       │ 5                                 │
+ ├─────────────────────────┼──────────────┼─────────────┼───────────────────────────────────┤
+ │ Fare per engaged hour   │ Dropoff cell │ 0.055       │ 5                                 │
+ ├─────────────────────────┼──────────────┼─────────────┼───────────────────────────────────┤
+ │ Fare per engaged hour   │ Pickup cell  │ 0.051       │ 6                                 │
+ ├─────────────────────────┼──────────────┼─────────────┼───────────────────────────────────┤
+ │ Fare per passenger mile │ Dropoff cell │ 0.194       │ 2                                 │
+ ├─────────────────────────┼──────────────┼─────────────┼───────────────────────────────────┤
+ │ Fare per passenger mile │ Pickup cell  │ 0.177       │ 3                                 │
+ └─────────────────────────┴──────────────┴─────────────┴───────────────────────────────────┘
+
+As we can see, the H3 cells are okay-ish predictors for both total fare and fare per engaged hour, but they have strong predictions for fare per passenger mile, specially the drop-off cell. It may be that some drop-off regions become more expensive to get.
 
 #### Next steps
 
