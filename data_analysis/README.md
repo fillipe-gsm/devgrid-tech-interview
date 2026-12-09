@@ -1,0 +1,59 @@
+# Completed-trip data analysis
+
+This directory is separate from `../data_tidying/`. Its input is a copy of the tidy completed-trip data, so tidying and analysis can be rerun independently.
+
+## Input
+
+`input/completed_trips_tidy.csv` is copied from `../data_tidying/output/completed_trips_tidy.csv` after the tidying script has run.
+
+## Preliminary association screen
+
+Run from the project root:
+
+```bash
+Rscript data_analysis/01_screen_completed_trip_associations.R
+```
+
+The three responses are screened separately:
+
+- `trip_price_in_pound`: total recorded trip income;
+- `fare_per_engaged_hour`: income per observed acceptance-to-drop-off engaged hour;
+- `fare_per_passenger_mile`: income per recorded passenger mile.
+
+### Numeric predictors
+
+The screen reports **Spearman rank correlation**. The effect is `rho`, ranging from -1 to 1; absolute magnitude indicates monotonic association strength. It is less sensitive to extreme values than Pearson correlation, but it does not capture every nonlinear shape.
+
+### Categorical predictors
+
+The screen reports a **Kruskal-Wallis test** and rank-based eta-squared:
+
+```text
+eta_squared = max(0, (H - groups + 1) / (n - groups))
+```
+
+Eta-squared is the primary categorical screening effect size. Source levels with fewer than 20 observations are pooled into `Other (source level n < 20)` only for this preliminary screen. Group summaries provide sample sizes, means, medians, and quartiles to prevent a test result being interpreted without its underlying groups.
+
+### Multiple testing and interpretation
+
+P-values are adjusted with Benjamini-Hochberg within each response across all screened predictors. Effect sizes and group sizes are more useful for ranking than statistical significance alone.
+
+Numeric and categorical effect sizes are on different scales and should not be ranked directly against one another. This is a univariate screen: it does not adjust for confounding, collinearity, driver effects, or interactions.
+
+Distance and time variables require special care:
+
+- distance is in the denominator of `fare_per_passenger_mile`;
+- engaged duration is in the denominator of `fare_per_engaged_hour`;
+- recorded distance and passenger duration also help determine total fare;
+- deadhead, in-route, passenger, and engaged durations overlap by construction.
+
+Associations involving these ratios are therefore partly mechanical and should not be presented as independent behavioural discoveries.
+
+Coordinates receive only a rough monotonic screen. They do not replace a map or a two-dimensional spatial model.
+
+## Outputs
+
+- `output/completed_trips_association_screen.csv`: one row per response/predictor test, with sample size, effect size, raw/adjusted p-value, and rank within predictor type.
+- `output/completed_trips_categorical_group_summaries.csv`: response summaries by screened categorical level.
+
+The next step is to plot and investigate the strongest and most operationally meaningful associations, followed by multivariable analysis where useful.

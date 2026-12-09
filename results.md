@@ -17,4 +17,136 @@ Among the flagged data to review four trips (ids 15159907 15175320 15175325 1517
 
 I believe we should keep this data anyway as there are no compelling reasons to remove them, even if they may complicate the analyses later.
 
-In any case, the 3 trips with incomplete event history should be removed anyway as they do not allow the computation of revenue per distance or per online time, so we remain with only one zero fare trip.
+In any case, the 3 trips with incomplete event history should be removed anyway as they do not allow the computation of revenue per distance or per engaged hour, so we remain with only one zero fare trip.
+
+### Data analysis
+
+There are a bunch of independent variables that could have an association with the revenues we are considering. Hence, instead of just blindly plotting a huge number of scatterplots and losing focus, we decided to do automated correlation tests and sort their results.
+
+The independent variables were classified into:
+
+- Numerical:
+    - "distance_in_miles",
+    - "deadhead_to_pickup_duration_min",
+    - "passenger_trip_duration_min",
+    - "engaged_duration_min",
+    - "inroute_duration_in_min",
+    - "pickup_lat",
+    - "pickup_lon",
+    - "dropoff_lat",
+    - "dropoff_lon"
+- Categorical:
+    - "category",
+    - "vehicle_model",
+    - "driver_id",
+    - "vehicle_id",
+    - "payment_type",
+    - "is_scheduled",
+    - "trip_hour",
+    - "booking_day_of_week"
+
+For the numerical ones, we used Spearman's rho test, which is a non-parametrical version of the Person's correlation test, hence allowing us to not rely on normality assumptions. Moreover, we may assume
+
+ - extreme airport fares and durations;
+ - heavy-tailed fare-per-hour/mile ratios;
+ - nonlinear but monotonic relationships;
+ - influential outliers.
+
+Spearman's rho provides robustness against all of these, at the cost of showing a monotonic relationship rather than a linear one, but which should be more than enough for our analysis.
+
+And for the categorical ones, we used Kruskal–Wallis test with rank-based eta-squared, again non-parametric.
+
+#### Results
+
+##### Total fare
+
+Strongest numerical predictors are, as shown below, related to the trip's duration and distance.
+
+ ┌─────────────────────────┬────────────┐
+ │ Predictor               │ Spearman ρ │
+ ├─────────────────────────┼────────────┤
+ │ Passenger-trip duration │ 0.897      │
+ ├─────────────────────────┼────────────┤
+ │ Distance                │ 0.873      │
+ ├─────────────────────────┼────────────┤
+ │ Engaged duration        │ 0.864      │
+ └─────────────────────────┴────────────┘
+
+To be fair, the first two may be related in a way that longer distance trips normally take more time to conclude. This is not always true as there can be, e.g., highways that are long but allow larger speeds, thus reducing time. On the other spectrum, we could have short routes but with high traffic, hence increasing the time.
+
+It is interesting to see that the deadhead time has a small effect (0.18677024440168244) compared to the rest
+
+Among the categorical ones, the biggest predictor is `category` with eta squared value of 0.19912893071730195. According to [this reference](https://search.r-project.org/CRAN/refmans/rstatix/html/kruskal_effsize.html), values >= 0.14 are said to have large effect. The `category` is followed by driver and vehicle ids (both ~0.13, now with medium effect).
+
+The `category` likely means a service class. For instance, Uber in Brazil has UberX, Comfort, Black etc., and they have different prices. Hence, it could be that some categories have a bigger revenue because they are in a pricier service class.
+
+##### Fare per engaged hour
+
+ Strongest numeric associations:
+
+ ┌─────────────────────────────┬────────────┐
+ │ Predictor                   │ Spearman ρ │
+ ├─────────────────────────────┼────────────┤
+ │ In-route duration           │ -0.499     │
+ ├─────────────────────────────┼────────────┤
+ │ Deadhead-to-pickup duration │ -0.498     │
+ ├─────────────────────────────┼────────────┤
+ │ Engaged duration            │ -0.243     │
+ ├─────────────────────────────┼────────────┤
+ │ Passenger-trip duration     │ -0.131     │
+ └─────────────────────────────┴────────────┘
+
+The correlations work in reverse here. For instance, longer trips mean smaller fare/engaged hour. This may make sense from the formula given that the response variable has the time in the denominator.
+
+Even so, it is interesting to see that the second best predictor is the deadhead time, meaning that better revenues/time are associated with picking vehicles closer to the pickup point.
+
+Finally, we can see that the trip distance has a much smaller effect (value 0.0660071505781954) than the time.
+
+Among the categorical ones, we have
+
+ - Category: eta-squared ≈ 0.143 (large effect)
+ - Trip hour: ≈ 0.068 (medium effect)
+ - Driver ID: ≈ 0.056 (small effect)
+
+The category is again a good predictor or fare, and the trip hour is okay. The latter is possibly affected by traffic, which also affects trip time, but this is a hypothesis that cannot be explained by the data only.
+
+##### Fare per passenger distance
+
+ Strongest numeric associations:
+
+ ┌─────────────────────────┬────────────┐
+ │ Predictor               │ Spearman ρ │
+ ├─────────────────────────┼────────────┤
+ │ Distance                │ -0.772     │
+ ├─────────────────────────┼────────────┤
+ │ Passenger-trip duration │ -0.496     │
+ ├─────────────────────────┼────────────┤
+ │ Engaged duration        │ -0.485     │
+ └─────────────────────────┴────────────┘
+
+Just like before, bigger trip distances mean smaller values, which also make sense given its presence in the denominator. However, it is noteworthy to see that the durations are important for this metric, differently to the fare per engaged hour where the distance was less relevant.
+
+Strongest categorical association:
+
+ - Category: eta-squared ≈ 0.274 (large effect)
+
+#### Next steps
+
+Copied suggestion from Pi agent:
+Recommended first plots
+
+Rather than plotting everything, I would start with:
+
+1. Total fare versus passenger duration and distance
+2. Fare per engaged hour versus deadhead-to-pickup duration
+3. Fare per engaged hour by category, showing medians and sample sizes
+4. Fare per passenger mile versus distance
+5. Fare per passenger mile by category
+
+#### Questions to Pi agent
+
+- While it makes sense to group the coordinate variables into numerical, I find they kind of meaningless. What does it mean when a coordinate moves from -26.1246 to -26.1356? I don't think farther places of London are necessarily correlated with larger values of any coordinate, so I am failing to see a good use for it. Maybe this is a good incentive to replace them with the h3 cells, because at least these can group locations per neighborhood and we move these to the categorical variables, what do you think? I am open to other suggestions or correction to my question.
+
+- Why did you pick Spearmen's rho instead of a regular Pearson correlation? I assume it is because it is non-parametric and saves the assumption of normal distribution, but doesn't the sample size work in our favor here? Or even, a test like Shapiro would be worth it? Same for Kruskal-Wallis.
+
+- Would a linear regression be useful here, or do we have enough explanation from the correlation tests already?
