@@ -1,0 +1,6 @@
+# Exclude original data that should be saved separately
+*.csv
+*.xlsx
+
+# Remove the interview transcript to not store sensitive info
+interview_transcript.txt
