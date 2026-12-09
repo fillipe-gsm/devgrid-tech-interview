@@ -15,7 +15,7 @@ uv sync --project spatial_features
 uv run --project spatial_features python spatial_features/add_h3_cells.py
 ```
 
-The dependency is declared in `pyproject.toml` and locked in `uv.lock`. The script uses the H3 v4 `latlng_to_cell` API.
+Dependencies are declared in `pyproject.toml` and locked in `uv.lock`. The cell-generation script uses the H3 v4 `latlng_to_cell` API. Folium provides interactive Leaflet maps.
 
 The default is **resolution 7**, whose average hexagon area is approximately 5.16 km². This is a reasonable urban-aggregation starting point, but cell size alone does not guarantee adequate sample sizes.
 
@@ -37,3 +37,50 @@ Each resolution writes distinct files and leaves the input unchanged.
 The audit highlights cells containing fewer than five trips. This is a diagnostic threshold, not an automatic rule for deletion or pooling.
 
 H3 cells are spatial bins, not necessarily meaningful neighbourhoods. Use them first for maps and descriptive aggregation. Avoid treating every sparse cell as an independent categorical level in another association test. If resolution 7 is too sparse, resolution 6 may provide more stable summaries; resolution 8 provides finer geography but greater sparsity.
+
+## Interactive coordinate and H3 maps
+
+After generating the enriched data, create maps for resolutions 6, 7, and 8:
+
+```bash
+uv run --project spatial_features python spatial_features/plot_h3_maps.py
+```
+
+Or map selected resolutions:
+
+```bash
+uv run --project spatial_features python spatial_features/plot_h3_maps.py --resolutions 7
+```
+
+The script writes `output/h3_res6_map.html`, `output/h3_res7_map.html`, and `output/h3_res8_map.html` by default. Open these files in a web browser. Internet access is needed for the map tiles and browser-hosted Leaflet/Folium/MapLibre assets.
+
+The basemap uses **OpenFreeMap's Positron vector style** rather than the public OpenStreetMap raster tile servers. A pinned MapLibre GL 5.24.1 client and MapLibre GL Leaflet 0.1.4 adapter keep the existing Folium layers and controls. The required OpenFreeMap/OpenMapTiles/OpenStreetMap attribution is displayed explicitly.
+
+### Serve the maps locally
+
+Serving the HTML over localhost is recommended because opening a `file://` URL can prevent some browser vector-tile resources from loading. From the project root, run:
+
+```bash
+python -m http.server 8765 --directory spatial_features/output
+```
+
+Then open, for example:
+
+```text
+http://localhost:8765/h3_res7_map.html
+```
+
+Stop the server with Ctrl-C when finished. The resolution-7 map has been rendered successfully in headless Chromium through this local-server setup, including the full basemap and H3 polygons.
+
+Each map provides switchable layers for:
+
+- pickup cells in blue, coloured by trip count;
+- dropoff cells in orange, coloured by trip count;
+- pickup coordinates as blue circle markers;
+- dropoff coordinates as orange circle markers.
+
+Pickup cells are shown initially; the other layers are hidden to reduce clutter. To show both coordinate layers when the map opens, add `--show-points` to the mapping command. Points are added directly to their toggleable groups and rendered on Leaflet's canvas, avoiding the previous nested marker-cluster/group behaviour.
+
+Cell popups show the cell ID, trip count, and trip share. Coordinate popups show trip details and the corresponding H3 cell. Colour scales are capped at the 95th percentile of cell counts to prevent a few busy cells from dominating the colours; popups always report the actual count.
+
+The maps are for geographic and data-quality inspection. Cell colours currently represent **trip counts**, not revenue or fare efficiency.

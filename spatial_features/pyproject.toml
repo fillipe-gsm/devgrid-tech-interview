@@ -5,6 +5,7 @@ description = "Add H3 spatial features to the completed-trip interview dataset"
 requires-python = ">=3.10"
 dependencies = [
     "h3>=4.2,<5",
+    "folium>=0.19,<1",
 ]
 
 [tool.uv]
