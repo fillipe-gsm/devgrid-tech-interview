@@ -60,4 +60,28 @@ Coordinates receive only a rough monotonic screen. They do not replace a map or 
 - `output/completed_trips_association_screen.csv`: one row per response/predictor test, with sample size, effect size, raw/adjusted p-value, and rank within predictor type.
 - `output/completed_trips_categorical_group_summaries.csv`: response summaries by screened categorical level.
 
-The next step is to plot and investigate the strongest and most operationally meaningful associations, followed by multivariable analysis where useful.
+The next analytical step is multivariable analysis where useful.
+
+## Targeted association plots
+
+Run from the project root:
+
+```bash
+Rscript data_analysis/02_plot_completed_trip_associations.R
+```
+
+The script reads the same resolution-6-enriched input and writes nine PNG files to `output/figures/`:
+
+- `total_fare_vs_passenger_duration.png`
+- `total_fare_vs_distance.png`
+- `total_fare_by_category.png`
+- `total_fare_by_trip_hour.png`
+- `engaged_hour_vs_deadhead.png`
+- `engaged_hour_by_category.png`
+- `engaged_hour_by_trip_hour.png`
+- `passenger_mile_vs_distance.png`
+- `passenger_mile_by_category.png`
+
+Continuous plots show partially transparent trip-level points and a LOESS line with a confidence ribbon. Their subtitles report the corresponding Spearman correlation. Category plots use sample-size-labelled horizontal boxplots and the same rare-level pooling rule as the association screen. The total-fare category axis uses a pseudo-log transformation for readability; the underlying values are unchanged. The hour plots show medians and interquartile ranges only for hours with at least 20 eligible trips.
+
+These are descriptive visualizations. LOESS confidence ribbons quantify smoothing uncertainty, not uncertainty about a causal effect, and sparse extremes should not be over-interpreted.

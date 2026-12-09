@@ -83,4 +83,22 @@ Pickup cells are shown initially; the other layers are hidden to reduce clutter.
 
 Cell popups show the cell ID, trip count, and trip share. Coordinate popups show trip details and the corresponding H3 cell. Colour scales are capped at the 95th percentile of cell counts to prevent a few busy cells from dominating the colours; popups always report the actual count.
 
-The maps are for geographic and data-quality inspection. Cell colours currently represent **trip counts**, not revenue or fare efficiency.
+The H3 inspection maps are for geographic and data-quality inspection. Their cell colours represent **trip counts**, not revenue or fare efficiency.
+
+## Dropoff-cell fare-per-mile map
+
+To map revenue efficiency without trip-level points, run:
+
+```bash
+uv run --project spatial_features python spatial_features/plot_fare_maps.py
+```
+
+This writes `output/dropoff_h3_res6_fare_per_mile_map.html`. Each resolution-6 dropoff cell is coloured by its **median `fare_per_passenger_mile`**. Popups show the number of eligible finished trips, median, mean, and interquartile range. Cells with fewer than five eligible trips are faded and have dashed borders; they remain visible but should not support strong conclusions. The colour scale is capped at the 5th and 95th percentiles of cell medians, while popups report exact values.
+
+Serve it with the same local-server command above and open:
+
+```text
+http://localhost:8765/dropoff_h3_res6_fare_per_mile_map.html
+```
+
+The map uses medians to reduce sensitivity to extreme short-trip ratios. Spatial differences remain unadjusted for distance, category, time, and driver mix.

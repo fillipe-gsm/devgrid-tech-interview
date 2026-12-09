@@ -160,23 +160,28 @@ Strongest categorical association:
 
 As we can see, the H3 cells are okay-ish predictors for both total fare and fare per engaged hour, but they have strong predictions for fare per passenger mile, specially the drop-off cell. It may be that some drop-off regions become more expensive to get.
 
-#### Next steps
+#### Plots
 
-Copied suggestion from Pi agent:
-Recommended first plots
+The generated figures in ./data_analysis/output/figures/
 
-Rather than plotting everything, I would start with:
+##### Total fare
 
-1. Total fare versus passenger duration and distance
-2. Fare per engaged hour versus deadhead-to-pickup duration
-3. Fare per engaged hour by category, showing medians and sample sizes
-4. Fare per passenger mile versus distance
-5. Fare per passenger mile by category
+For total fare per passenger trip distance and passenger duration, a scatterplot was created, together with a line fit using LOESS (Locally Estimated Scatterplot Smoothing). As expected from the correlation analysis, both show a definitive upward pattern.
 
-#### Questions to Pi agent
+For the category, boxplots were plotted per category. We already know from the Kruskall-Wallis test that there is a significant difference between the groups, even if not which ones are the most expensive. I guess we can make pair-wise comparisons between them if this can be deemed required. From the boxplots only it may look that the airport categories fare the best.
 
-- While it makes sense to group the coordinate variables into numerical, I find they kind of meaningless. What does it mean when a coordinate moves from -26.1246 to -26.1356? I don't think farther places of London are necessarily correlated with larger values of any coordinate, so I am failing to see a good use for it. Maybe this is a good incentive to replace them with the h3 cells, because at least these can group locations per neighborhood and we move these to the categorical variables, what do you think? I am open to other suggestions or correction to my question.
+##### Fare per engaged hour (FH)
 
-- Why did you pick Spearmen's rho instead of a regular Pearson correlation? I assume it is because it is non-parametric and saves the assumption of normal distribution, but doesn't the sample size work in our favor here? Or even, a test like Shapiro would be worth it? Same for Kruskal-Wallis.
+The FH smoothed line reduces when deadhead distances increase, until a point where this flattens a bit. This may be an indication that picking vehicles closer to the pickup location can favour this metric, although we cannot prove from the data only.
 
-- Would a linear regression be useful here, or do we have enough explanation from the correlation tests already?
+In terms of book hour, it seems the cheaper prices happen between 9h and 22h, meaning London can be a busy city. Between 6h-8h we get slightly larger fares per engaged hour.
+
+For category, we get the same conclusion of before that airport categories may be more profitable.
+
+##### Fare per distance (FD)
+
+Similarly to before, FD declines sharply with trip distance up to a point of flattening, meaning that increasing trip distances do not necessarily decrease this metric forever.
+
+In terms of category, it is interesting to check that the airport ones are not the most favorable as what happened to the other two. For the point of view of drivers that may favor this metric, they may not prefer such longer trips.
+
+One other interesting fact is that FD becomes bigger for drop-offs closer to the center and for places much farther.
