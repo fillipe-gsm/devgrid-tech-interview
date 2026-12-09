@@ -185,3 +185,108 @@ Similarly to before, FD declines sharply with trip distance up to a point of fla
 In terms of category, it is interesting to check that the airport ones are not the most favorable as what happened to the other two. For the point of view of drivers that may favor this metric, they may not prefer such longer trips.
 
 One other interesting fact is that FD becomes bigger for drop-offs closer to the center and for places much farther.
+
+#### Linear regression
+
+Once we have a good idea of which variables are most correlated with each response variable, we can finally create (multi-variate) linear regression models to better understand the effect of each predictor to the revenues.
+
+##### Total fare
+
+Adjusted R² = 0.919, RMSE ≈ £3.30.
+
+Holding category, hour, and other numeric predictors constant:
+
+┌─────────────────────────┬──────────────────────┐
+│ Predictor               │ Adjusted association │
+├─────────────────────────┼──────────────────────┤
+│ Distance                │ +£0.836 per mile     │
+├─────────────────────────┼──────────────────────┤
+│ Passenger duration      │ +£0.201 per minute   │
+├─────────────────────────┼──────────────────────┤
+│ Deadhead-to-pickup time │ -£0.030 per minute   │
+└─────────────────────────┴──────────────────────┘
+
+Distance and duration have strong positive adjusted associations. Deadhead is not clearly associated with total fare after adjustment: 95% CI approximately -£0.066 to +£0.005 per minute, p ≈ 0.093.
+
+That distinction makes sense: deadhead consumes time but does not directly determine the passenger fare.
+
+##### Fare per engaged hour
+
+Adjusted R² = 0.537, RMSE ≈ £6.07/hour.
+
+┌─────────────────────────┬─────────────────────────┐
+│ Predictor               │ Adjusted association    │
+├─────────────────────────┼─────────────────────────┤
+│ Distance                │ +£0.783/hour per mile   │
+├─────────────────────────┼─────────────────────────┤
+│ Passenger duration      │ -£0.254/hour per minute │
+├─────────────────────────┼─────────────────────────┤
+│ Deadhead-to-pickup time │ -£0.765/hour per minute │
+└─────────────────────────┴─────────────────────────┘
+
+The deadhead association remains strongly negative after adjustment, with a 95% CI of approximately -£0.852 to -£0.679/hour per minute.
+
+Operationally, the coefficient corresponds to roughly £7.65/hour lower fare efficiency per additional 10 deadhead minutes, holding the other modelled variables constant. This is the strongest evidence so far for investigating closer-vehicle dispatching, although it remains observational rather than causal.
+
+##### Fare per passenger mile
+
+Adjusted R² = 0.316, RMSE ≈ £0.844/mile.
+
+Distance remains negatively associated after category adjustment:
+
+- -£0.103/mile per additional mile
+- 95% CI approximately -£0.121 to -£0.084
+
+Category differences also persist after distance adjustment. For example, relative to standard Bolt [Greater London], Heathrow has a positive adjusted coefficient. This contrasts with its lower raw £/mile and illustrates why adjustment matters. However, this model has the weakest diagnostics and should be interpreted cautiously.
+
+##### Category effect
+
+I noticed that, for both the first two revenues, the coefficients of the categories are large and most confidence intervals do not touch zero. Here is an explanation about them.
+
+Yes—many are substantial and their driver-clustered confidence intervals exclude zero. But they are contrasts against the reference category, not standalone fares or direct airport-versus-airport comparisons.
+
+The reference is:
+
+- Bolt [Greater London]
+- hour 17 in the models containing hour
+
+So a Heathrow coefficient of £9.75 means:
+
+> At the same modelled distance, passenger duration, deadhead duration, and booking hour, Heathrow trips are associated with approximately £9.75 higher total fare than otherwise equivalent standard Greater London trips.
+
+Selected airport coefficients are:
+
+┌─────────────────────────────────────┬───────────────────────┬──────────────────────┐
+│ Category vs standard Greater London │ Total fare difference │ Fare/hour difference │
+├─────────────────────────────────────┼───────────────────────┼──────────────────────┤
+│ Bolt [Heathrow]                     │ +£9.75                │ +£8.83/hour          │
+├─────────────────────────────────────┼───────────────────────┼──────────────────────┤
+│ Bolt [Central London TO Airport]    │ +£8.84                │ +£7.19/hour          │
+├─────────────────────────────────────┼───────────────────────┼──────────────────────┤
+│ Bolt [Greater London TO Airport]    │ +£4.03                │ +£5.69/hour          │
+└─────────────────────────────────────┴───────────────────────┴──────────────────────┘
+
+The corresponding 95% confidence intervals all exclude zero. For example:
+
+- Heathrow total fare: £6.93 to £12.57
+- Heathrow engaged-hour rate: £5.32 to £12.35/hour
+- Greater London TO Airport total fare: £1.51 to £6.55
+- Greater London TO Airport engaged-hour rate: £2.89 to £8.50/hour
+
+So your reading is correct: there is evidence of an airport/category premium beyond what distance and duration alone explain.
+
+Important points:
+
+- These are adjusted associations, not causal airport effects.
+- The airport groups contain approximately 21–40 observations, so they are usable but still relatively small.
+- Coefficients compare each category with the reference. They do not show that Heathrow differs significantly from Central London TO Airport, for example.
+- Category combines product, geography, airport status, and sometimes pre-booking. We cannot identify which aspect produces the association.
+- The coefficient p-values have not received a separate categorical post-hoc multiple-comparison adjustment. Effect sizes and confidence intervals are more useful here than declaring
+every category “significant”.
+- The pooled Other coefficient is not a meaningful product-level effect because it combines unrelated rare categories.
+
+The per-mile model also gives positive adjusted airport coefficients despite low raw airport £/mile. That can be interpreted as:
+
+> Airport trips have low £/mile partly because they are long; at a comparable modelled distance, their category pricing may actually be higher.
+
+However, because the per-mile model has the weakest functional-form diagnostics, I would present that particular interpretation as exploratory.

@@ -85,3 +85,45 @@ The script reads the same resolution-6-enriched input and writes nine PNG files 
 Continuous plots show partially transparent trip-level points and a LOESS line with a confidence ribbon. Their subtitles report the corresponding Spearman correlation. Category plots use sample-size-labelled horizontal boxplots and the same rare-level pooling rule as the association screen. The total-fare category axis uses a pseudo-log transformation for readability; the underlying values are unchanged. The hour plots show medians and interquartile ranges only for hours with at least 20 eligible trips.
 
 These are descriptive visualizations. LOESS confidence ribbons quantify smoothing uncertainty, not uncertainty about a causal effect, and sparse extremes should not be over-interpreted.
+
+## Multivariable linear models
+
+Run from the project root:
+
+```bash
+Rscript data_analysis/03_model_completed_trip_revenue.R
+```
+
+The script fits three pre-specified models:
+
+```text
+trip_price_in_pound
+    ~ distance_in_miles + passenger_trip_duration_min
+    + deadhead_to_pickup_duration_min + category_group + trip_hour_group
+
+fare_per_engaged_hour
+    ~ distance_in_miles + passenger_trip_duration_min
+    + deadhead_to_pickup_duration_min + category_group + trip_hour_group
+
+fare_per_passenger_mile
+    ~ distance_in_miles + category_group
+```
+
+Engaged duration and in-route duration are deliberately excluded because they overlap with component durations. Category levels and hours with fewer than 20 observations are pooled within each model dataset. The most frequent category/hour is the reference level; references and group counts are included in the outputs.
+
+The total-fare and engaged-hour models each use 1,605 complete trips across 40 drivers. The per-mile model uses 1,607 trips with positive distance. Zero fares are retained. Numeric coefficients remain in their original units.
+
+Standard errors and confidence intervals use `sandwich::vcovCL()` clustered by driver, with `G - 1` degrees of freedom for 40 driver clusters. This addresses within-driver dependence and heteroscedasticity in coefficient uncertainty, but does not correct functional-form misspecification.
+
+### Model outputs
+
+- `output/completed_trips_model_coefficients.csv`: estimates, driver-clustered standard errors, confidence intervals, and p-values.
+- `output/completed_trips_model_summaries.csv`: sample sizes, references, R-squared, adjusted R-squared, RMSE, MAE, and AIC.
+- `output/completed_trips_model_numeric_vif.csv`: numeric-only VIFs; categorical terms are excluded, so this is a limited collinearity diagnostic.
+- `output/completed_trips_model_influential_observations.csv`: ten largest Cook's-distance observations per model.
+- `output/completed_trips_model_predictor_groups.csv`: pooled group sizes and reference levels.
+- `output/figures/model_total_fare_diagnostics.png`
+- `output/figures/model_engaged_hour_diagnostics.png`
+- `output/figures/model_passenger_mile_diagnostics.png`
+
+Diagnostics show non-normal tails, heteroscedasticity, and remaining nonlinear patterns. The per-mile linear model also produces some negative fitted values. Therefore these are **interpretable baseline association models**, not finalized predictive models. Coefficients describe adjusted associations, not causal effects. Nonlinear or ratio-aware models would be needed for more reliable prediction, especially for fare per passenger mile.
