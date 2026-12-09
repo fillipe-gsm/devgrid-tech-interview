@@ -290,3 +290,83 @@ The per-mile model also gives positive adjusted airport coefficients despite low
 > Airport trips have low £/mile partly because they are long; at a comparable modelled distance, their category pricing may actually be higher.
 
 However, because the per-mile model has the weakest functional-form diagnostics, I would present that particular interpretation as exploratory.
+
+#### Sensitivity analysis
+
+When checking for the residual graphs for each revenue type, we see that the models show violations of normality in the residuals in the QQ plot, possible heteroscedasticity, and nonlinearity -- the latter more important.
+
+
+Each final model uses 1,604 positive-fare trips. Zero exclusions are explicitly recorded.
+
+##### Log total fare
+
+Adjusted R² = 0.836 on the log-response scale:
+
+- Distance: approximately +2.21% fare per mile
+- Passenger duration: approximately +1.67% fare per minute
+- Deadhead: effectively zero, p ≈ 0.972
+
+This supports the original interpretation that deadhead does not materially explain total fare after adjustment.
+
+##### Log engaged-hour revenue with deadhead spline
+
+Adjusted R² = 0.581:
+
+- Distance: approximately +2.53% per mile
+- Passenger duration: approximately -0.80% per minute
+- Deadhead: smooth, consistently negative adjusted curve
+
+The spline curve declines steeply initially and then more gradually, without an implausible reversal.
+
+##### Log fare per mile with log-distance
+
+Adjusted R² = 0.756:
+
+- Distance elasticity: -0.425
+- 95% CI: approximately -0.445 to -0.406
+
+Thus, a 1% longer trip is associated with approximately 0.42% lower fare per passenger mile, holding category constant. The back-transformed curve is strictly decreasing and avoids the
+original model’s negative fitted values.
+
+These R² values are on log-response scales and should not be directly compared with the raw-response models.
+
+##### Airport associations
+
+The airport effects also persist in multiplicative form. Relative to standard Greater London:
+
+┌─────────────────────────┬───────────────────────────────┐
+│ Response                │ Heathrow adjusted association │
+├─────────────────────────┼───────────────────────────────┤
+│ Total fare              │ approximately +35.5%          │
+├─────────────────────────┼───────────────────────────────┤
+│ Engaged-hour revenue    │ approximately +36.0%          │
+├─────────────────────────┼───────────────────────────────┤
+│ Fare per passenger mile │ approximately +57.9%          │
+└─────────────────────────┴───────────────────────────────┘
+
+The other airport-category coefficients are also generally positive, although the total-fare confidence interval for Greater London TO Airport now just crosses zero.
+
+The full diagnostics are still not perfect, but even with the transformations the results remained the same. Hence, this gives a defensible stopping point for part 1.
+
+### Conclusion
+
+We can determine that:
+
+#### Total fare
+
+- There is a high correlation with trips that are longer, followed by the trip duration. It seems distance is a better predictor in this case
+- The Deadhead-to-pickup time seems insignificant to the total fare, hence possibly showing that the starting position of a vehicle does not have impact on it
+- Category is relevant, and it seems that airport related ones are pricier service classes and indicate a larger total fare.
+
+#### Fare per engaged hour
+
+- Distance is again highly positively correlated to it
+- On the other had, the Deadhead-to-pickup time is negatively correlated with it, and apparently as strong as the previous one. This may be an indication that drivers are not paid to approach the customer, hence suggesting that favoring vehicles that are closer to the pickup location can be better decision
+- Right after, we have passenger duration also negatively correlated with it.
+- Like before, category is also relevant, with airports producing larger fares per hour
+
+#### Fare per distance
+
+- It is negatively associated with trip distance, which makes sense given this term is in the denominator
+- Category differences also remain, even after distance adjustment
+- However, this model has the weakest diagnostics and we should refrain from strong opinions on it.

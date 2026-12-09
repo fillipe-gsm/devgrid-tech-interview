@@ -127,3 +127,45 @@ Standard errors and confidence intervals use `sandwich::vcovCL()` clustered by d
 - `output/figures/model_passenger_mile_diagnostics.png`
 
 Diagnostics show non-normal tails, heteroscedasticity, and remaining nonlinear patterns. The per-mile linear model also produces some negative fitted values. Therefore these are **interpretable baseline association models**, not finalized predictive models. Coefficients describe adjusted associations, not causal effects. Nonlinear or ratio-aware models would be needed for more reliable prediction, especially for fare per passenger mile.
+
+## Log-response and nonlinear sensitivity models
+
+Run from the project root:
+
+```bash
+Rscript data_analysis/04_sensitivity_models.R
+```
+
+This script fits the pragmatic sensitivity variants:
+
+```text
+log(trip_price_in_pound)
+    ~ distance_in_miles + passenger_trip_duration_min
+    + deadhead_to_pickup_duration_min + category_group + trip_hour_group
+
+log(fare_per_engaged_hour)
+    ~ splines::ns(deadhead_to_pickup_duration_min, df = 3)
+    + passenger_trip_duration_min + distance_in_miles
+    + category_group + trip_hour_group
+
+log(fare_per_passenger_mile)
+    ~ log(distance_in_miles) + category_group
+```
+
+Zero-fare rows are excluded only for these log-response models. Each final model uses 1,604 positive-fare trips. The output records that four zero rows were excluded from total fare, one from engaged-hour revenue, and three from per-mile revenue; the differing original totals reflect each response's missingness rules.
+
+Driver-clustered covariance and `G - 1` inference are retained. Coefficient outputs include back-transformed percentage associations where meaningful. The per-mile log–log coefficient is an elasticity: a 1% distance increase is associated with approximately `beta` percent change in fare per mile. Spline basis coefficients are deliberately not interpreted individually.
+
+### Sensitivity outputs
+
+- `output/completed_trips_sensitivity_model_coefficients.csv`
+- `output/completed_trips_sensitivity_model_summaries.csv`
+- `output/figures/sensitivity_total_fare_log_diagnostics.png`
+- `output/figures/sensitivity_engaged_hour_log_spline_diagnostics.png`
+- `output/figures/sensitivity_passenger_mile_log_log_diagnostics.png`
+- `output/figures/sensitivity_engaged_hour_deadhead_partial.png`
+- `output/figures/sensitivity_passenger_mile_distance_partial.png`
+
+The partial plots back-transform predictions at reference categories/hours and median numeric predictors. They represent adjusted central tendencies, not causal effects or arithmetic-mean predictions. R-squared and RMSE values from raw-response and log-response models are on different scales and must not be compared directly.
+
+The sensitivity models preserve the principal conclusions: negligible deadhead association with total fare, a smooth negative deadhead relationship with engaged-hour revenue, positive distance elasticity in the engaged-hour model, and negative distance elasticity in fare per mile. Airport category associations also remain positive. Diagnostics improve in important respects but are not treated as perfect.
