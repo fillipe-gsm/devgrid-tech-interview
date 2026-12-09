@@ -44,10 +44,10 @@ Document these as assumptions rather than established facts:
 2. Total fare, fare per engaged hour, and fare per passenger mile are all useful response variables. They answer different questions and none should silently replace the others.
 3. The post-acceptance drive to pickup is made without a passenger.
 4. Drivers may see **estimates** of pickup distance/time, passenger-trip distance/time, and expected fare before accepting a request, consistent with common ride-hailing interfaces.
-5. The dataset does not contain those quoted estimates. Actual values observed after completion must not be presented as the estimates the driver saw.
-6. The baseline acceptance/completion analysis will use information plausibly available at dispatch. Estimated routing features for all requests may subsequently be added under assumption 4.
-7. The operations are in London, but coordinate validity and geographic coverage still need to be checked from the data.
-8. Charged cancellation/no-show fees are part of observed income, but will be reported separately from finished-trip economics where their durations are not comparable.
+5. The dataset does not contain the exact estimates quoted to drivers. For this interview exercise, observed actual values may nevertheless be used as **proxies for those pre-acceptance estimates** when this is necessary to make progress. This is a deliberate simplification: actual and quoted values can differ, and realized values are unavailable for many unsuccessful requests. Results using this proxy must be labelled exploratory, and comparable estimated features for every request are preferable when available.
+6. The baseline acceptance/completion analysis will use information plausibly available at dispatch. Estimated routing features for all requests may subsequently be added under assumptions 4 and 5.
+7. The operations are in London, but coordinate validity and geographic coverage still need to be checked from the data. A map of all origins and destinations can provide a useful visual confirmation after basic coordinate validation.
+8. Charged cancellation/no-show fees are part of observed income. They are likely secondary here because Part 1 concerns finished-trip economics and Part 2 concerns success versus failure rather than revenue. Their materiality should still be checked, and they should not be folded into finished-trip duration metrics where their durations are not comparable.
 
 ## 4. Response variables and eligibility rules
 
@@ -162,7 +162,7 @@ Among eligible finished trips:
 7. Where useful, move from group summaries to regression or another multivariable association model.
 8. Use “associated with” or “predicts”, not “causes” or “affects”.
 
-Report cancellation/no-show income separately when discussing total observed income.
+Check the materiality of cancellation/no-show income and report it separately if relevant; it is not a central response in either main analysis.
 
 ### Step 6 — Analyze success and the request funnel
 
@@ -180,9 +180,9 @@ Additional guidelines:
 
 1. Establish driver-specific baselines because requests from the same driver are not independent and acceptance behaviour may vary substantially.
 2. Use minimum sample sizes for category, time, and spatial breakdowns.
-3. Do not use actual post-acceptance deadhead time, actual passenger-trip duration, final fare, or other realized outcomes as baseline predictors of acceptance.
+3. Do not use actual post-acceptance deadhead time, actual passenger-trip duration, final fare, or other realized outcomes as **baseline** predictors of acceptance. Under assumption 5, an exploratory sensitivity analysis may treat them as proxies for the estimates shown to drivers, but their absence on unsuccessful requests must be handled explicitly rather than silently dropping or imputing those requests.
 4. If dispatch-only features provide little insight, add OSRM-derived expected distance/duration under the stated driver-information assumption.
-5. If expected fare is explored, construct an explicitly labelled estimate available for every request rather than filling unfinished requests with realized finished-trip values.
+5. If expected fare is explored, prefer an explicitly labelled estimate available for every request. Any alternative use of realized fares as quote proxies is an exploratory simplification and requires special care because those fares are largely confined to finished/charged requests.
 6. Treat findings as associations and hypotheses about driver/rider behaviour, not proof of motivation.
 
 ### Step 7 — Synthesize operational opportunities
