@@ -243,3 +243,41 @@ All results are observational associations. Overall success also combines nonres
 - `output/figures/request_success_distance_partial_curves.png`
 
 The distance curves average predictions over all observed requests at each distance through the 99th percentile. They are model-standardized associations, not causal effects.
+
+## Part 2: request funnel stages
+
+Run from the project root:
+
+```bash
+Rscript data_analysis/06_analyze_request_funnel.R
+```
+
+This separates overall success into three status-based conditional outcomes:
+
+1. Driver response versus `Driver did not respond`;
+2. acceptance versus explicit rejection among responders;
+3. `Finished` versus rider cancellation, driver cancellation, or rider no-show among accepted requests.
+
+Status is used because 12 rejected rows have acceptance timestamps and remain separately flagged. The same dispatch-time predictor specification and global pooling are used at every stage, allowing descriptive comparison of coefficients.
+
+Observed conditional rates are 57.5% response, 68.1% acceptance among responders, and 73.7% completion among accepted requests. Nonresponse/rejection account for 85.5% of all failures. Rider cancellation accounts for 76.8% of post-acceptance failures.
+
+The acceptance-stage model has the strongest observed associations (AUC 0.864, McFadden pseudo-R-squared 0.341), followed by response (0.782 and 0.198). Completion among accepted requests is much less explained (0.651 and 0.053). Category and booking day are associated mainly with response/acceptance, while booking hour is associated with all stages. Scheduled status, payment type, and street distance have no clear adjusted association at any stage. Distance ORs per mile are 0.997 for response, 0.985 for acceptance, and 1.010 for completion, with all confidence intervals crossing one.
+
+These are conditional observational associations among requests reaching each stage, not causal transition effects. The operational interpretation is to prioritize investigation of response/acceptance processes while keeping rider cancellation separate.
+
+### Funnel outputs
+
+- `output/request_funnel_summary.md`
+- `output/request_funnel_stage_summary.csv`
+- `output/request_funnel_status_composition.csv`
+- `output/request_funnel_rates_by_group.csv`
+- `output/request_funnel_logistic_coefficients.csv`
+- `output/request_funnel_predictor_group_tests.csv`
+- `output/request_funnel_model_summaries.csv`
+- `output/request_funnel_calibration_by_decile.csv`
+- `output/figures/request_funnel_stage_rates.png`
+- `output/figures/request_funnel_failure_composition.png`
+- `output/figures/request_funnel_rates_by_distance.png`
+- `output/figures/request_funnel_distance_odds_ratios.png`
+- `output/figures/request_funnel_model_calibration.png`

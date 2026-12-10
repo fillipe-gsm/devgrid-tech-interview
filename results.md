@@ -579,3 +579,70 @@ These are odds ratios, not probability multipliers, and category groups remain r
 Hours 6, 7, and 8 have positive adjusted associations relative to hour 13. Friday and Saturday also have positive associations relative to Monday.
 
 Scheduled status and payment type show no clear adjusted associations.
+
+---
+
+Observed funnel
+
+┌───────────────────────────┬──────────┬────────┬───────┐
+│ Stage                     │ Eligible │ Events │ Rate  │
+├───────────────────────────┼──────────┼────────┼───────┤
+│ Driver responded          │ 5,576    │ 3,206  │ 57.5% │
+├───────────────────────────┼──────────┼────────┼───────┤
+│ Accepted among responders │ 3,206    │ 2,182  │ 68.1% │
+├───────────────────────────┼──────────┼────────┼───────┤
+│ Finished among accepted   │ 2,182    │ 1,608  │ 73.7% │
+└───────────────────────────┴──────────┴────────┴───────┘
+
+Failure composition:
+
+- Driver did not respond: 2,370 — 59.7%
+- Driver rejected: 1,024 — 25.8%
+- Rider cancelled: 441 — 11.1%
+- Driver cancelled: 114 — 2.9%
+- Rider did not show: 19 — 0.5%
+
+Thus, nonresponse and rejection account for 85.5% of failures. Among the 574 post-acceptance failures, 76.8% are rider cancellations.
+
+Conditional model results
+
+┌───────────────────────────┬────────────────────┬─────────┐
+│ Stage model               │ McFadden pseudo-R² │ ROC AUC │
+├───────────────────────────┼────────────────────┼─────────┤
+│ Driver responded          │ 0.198              │ 0.782   │
+├───────────────────────────┼────────────────────┼─────────┤
+│ Accepted among responders │ 0.341              │ 0.864   │
+├───────────────────────────┼────────────────────┼─────────┤
+│ Finished among accepted   │ 0.053              │ 0.651   │
+└───────────────────────────┴────────────────────┴─────────┘
+
+The strongest observed predictor associations are therefore in response and especially acceptance, not post-acceptance completion.
+
+### Predictor patterns
+
+- Category: associated with response and acceptance, but not clearly with completion after acceptance.
+- Booking hour: associated with all three stages.
+- Booking day: associated with response and acceptance, but not clearly with completion.
+- Scheduled status and payment type: no clear adjusted association at any stage.
+- Street distance: no clear adjusted association at any stage.
+
+Distance results per additional mile:
+
+┌───────────────────────────┬───────┬─────────────┐
+│ Stage                     │ OR    │ 95% CI      │
+├───────────────────────────┼───────┼─────────────┤
+│ Driver responded          │ 0.997 │ 0.979–1.016 │
+├───────────────────────────┼───────┼─────────────┤
+│ Accepted among responders │ 0.985 │ 0.933–1.040 │
+├───────────────────────────┼───────┼─────────────┤
+│ Finished among accepted   │ 1.010 │ 0.989–1.031 │
+└───────────────────────────┴───────┴─────────────┘
+
+This strengthens the earlier interpretation: raw distance-band differences do not translate into clear independent distance associations after adjustment.
+
+Interpretation
+
+The most defensible operational hypothesis is to prioritize investigation of response and acceptance processes, including category/time-specific dispatch behaviour and driver-facing
+request information. Post-acceptance failure should be treated separately because it is dominated by rider cancellation and is less explained by the available variables.
+
+These remain conditional observational associations, not causal transition effects or evidence that a specific dispatch/incentive change will work.
