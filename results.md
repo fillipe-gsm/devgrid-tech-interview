@@ -433,3 +433,61 @@ Overall: the results justify trying local OSRM for more realistic distance and d
 - Some records have a too much greater `distance_in_miles` when the haversine is < 0.1 mile. My belief is that the driver may have taken roundabout paths or took wrong tours, hence increasing it. Of course, this cannot be proven as I don't even know if the `distance_in_miles` measures the car mileage between the start and end with sensors or whatever, hence it is plain speculation.
 
 - Some distances are below haversine, which I honestly cannot explain
+
+### OSRM estimation
+
+As the absolute error per mile is incredibly large for haversine, another attempt is to compute street distances. Here, I use the Open Source Routing Machine (OSRM) with data taken from geofabrik.
+
+
+Retrieval
+
+ - 5,576/5,576 requests have street distances.
+ - 5,215 unique coordinate pairs were queried and cached.
+ - No failed routes.
+ - Fields added:
+     - street_distance_meters
+     - street_distance_miles
+     - street_distance_status
+ - Route geometry and duration were not retained.
+ - Recorded distance_in_miles remains unchanged.
+
+ Main output:
+
+ distance_estimation/output/request_street_distances.csv
+
+ Validation
+
+ Both providers were evaluated on the same 1,608 finished trips:
+
+ ┌─────────────────────────────────┬─────────────┬─────────────┐
+ │ Measure                         │ Haversine   │ OSRM street │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ Pearson correlation             │ 0.955       │ 0.964       │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ Spearman correlation            │ 0.953       │ 0.961       │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ MAE                             │ 2.278 miles │ 0.749 miles │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ Median absolute error           │ 1.380 miles │ 0.262 miles │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ RMSE                            │ 3.831 miles │ 2.210 miles │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ Median recorded/estimated ratio │ 1.413       │ 1.037       │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ Within 1 recorded mile          │ 34.5%       │ 83.8%       │
+ ├─────────────────────────────────┼─────────────┼─────────────┤
+ │ Identity R²                     │ 0.772       │ 0.924       │
+ └─────────────────────────────────┴─────────────┴─────────────┘
+
+ OSRM reduced MAE by approximately 67%. The remaining differences are consistent with a routing proxy rather than exact realized mileage, especially for airport trips and anomalous short
+ trips.
+
+ Decision: proceed with street_distance_miles in Part 2. No further calibration is necessary.
+
+ Anomaly interpretation
+
+ The README now documents your hypotheses carefully:
+
+ - Much longer recorded distances could reflect detours, wrong turns, or other longer paths, but inconsistent coordinates or unknown mileage semantics cannot be ruled out.
+ - Distances below haversine cannot be explained by normal road-network circuity between identical endpoints. Coordinate/data semantics remain possible explanations.
+ - Modest differences below OSRM are less concerning because drivers may choose different valid routes.
