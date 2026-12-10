@@ -6,28 +6,28 @@ Here we focus on trips that were successfully completed. The goal is to determin
 
 ### Data Tidying
 
-- 1608 of the 5576 (~29%) of the trips were considered successful, i.e., they concluded with `status` set to `Finished`
+- 1608 of the 5576 requests (~29%) were considered successful, i.e., they concluded with `status` set to `Finished` and were treated as completed trips
 - The dataset spans 6 days, from 2026-08-17 to 2026-08-22
 - Data auditing found that:
     - pickup and drop-off coordinates are all valid (all -90 <= lat <= 90 and all -180 <= lng <= 180), albeit this does not prove they are in the same city yet
-    - 3 completed trips have an incomplete event history, i.e., misses one of the date for the lifecycle of a trip (dispatch time, pickup, drop-off etc.). This means it may not be possible to estimate revenue per time for these.
-    - 4 completed trips have 0 in the fare value. It is unclear whether this is intended and it needs a bit more investigation.
+    - 3 completed trips have an incomplete event history, i.e., at least one lifecycle timestamp is missing (dispatch time, pickup, drop-off, etc.). This means it may not be possible to estimate revenue per time for these.
+    - 4 completed trips have 0 in the fare value. It is unclear whether this is intended and needs a bit more investigation.
 
-Among the flagged data to review four trips (ids 15159907 15175320 15175325 15175385) have `trip_price_in_pound` = 0. It is not clear if this is uninteded (a missing value turned into 0?) or intended (rounding to zero? Or actual zero cost?). I tried looking for possible reasons, such as too short of trip distance. Three of them have indeed the shortest trip distances (0.00 0.01 0.13), but another has 0.72, and there are other non-zero trip fares data that are shorter.
+Among the flagged data to review, four trips (ids 15159907, 15175320, 15175325, and 15175385) have `trip_price_in_pound` = 0. It is not clear if this is unintended (a missing value turned into 0?) or intended (rounding to zero? Or actual zero cost?). I tried looking for possible reasons, such as a very short trip distance. Three of them indeed have the shortest trip distances (0.00, 0.01, and 0.13 miles), but another has 0.72 miles, and there are non-zero-fare trips shorter than that.
 
 I believe we should keep this data anyway as there are no compelling reasons to remove them, even if they may complicate the analyses later.
 
-In any case, the 3 trips with incomplete event history should be removed anyway as they do not allow the computation of revenue per distance or per engaged hour, so we remain with only one zero fare trip.
+The 3 trips with incomplete event history were not removed globally. Eligibility was applied separately to each response: 1,608 trips contribute to total fare, 1,605 to fare per engaged hour, and 1,607 to fare per passenger mile. Two incomplete-history trips still support fare per passenger mile. All zero-fare records were retained in the primary analyses and excluded only from the log-response sensitivity models.
 
 ### Pre-processing
 
 I decided to augment the original data with more information that can (possibly) help explaining the expected revenue. The added information should be computed from the existing ones.
 
-#### Uber h3 cells
+#### Uber H3 cells
 
 The pickup and drop-off coordinates are used in the next section as numerical predictors to revenue. They have a bit of usefulness like "higher latitude values mean more to the north" and so on, but this may not be intuitive for us.
 
-Hence, I proposed to make use of Uber H3 cells to define "neighborhood-like" zones. With this, _maybe_ we can explain that some pickup or drop-off regions are better for revenue.
+Hence, I used Uber H3 cells to define "neighborhood-like" zones. With this, _maybe_ we can identify pickup or drop-off regions associated with higher revenue.
 
 ### Data Analysis
 
@@ -55,16 +55,16 @@ The independent variables were classified into:
     - "trip_hour",
     - "booking_day_of_week"
 
-For the numerical ones, we used Spearman's rho test, which is a non-parametrical version of the Person's correlation test, hence allowing us to not rely on normality assumptions. Moreover, we may assume
+For the numerical ones, we used Spearman's rho, a rank-based, non-parametric correlation measure, unlike Pearson's correlation on the original values. This avoids relying on normality for the association measure. Moreover, we may have
 
  - extreme airport fares and durations;
  - heavy-tailed fare-per-hour/mile ratios;
  - nonlinear but monotonic relationships;
  - influential outliers.
 
-Spearman's rho provides robustness against all of these, at the cost of showing a monotonic relationship rather than a linear one, but which should be more than enough for our analysis.
+Spearman's rho reduces sensitivity to extreme values and can summarize nonlinear monotonic relationships, rather than only linear ones. This is sufficient for our initial screening, although it does not make the analysis immune to influential observations.
 
-And for the categorical ones, we used Kruskal–Wallis test with rank-based eta-squared, again non-parametric.
+For the categorical ones, we used the Kruskal–Wallis test with rank-based eta-squared, again a non-parametric approach. P-values were adjusted with the Benjamini–Hochberg method, while interpretation prioritized effect sizes.
 
 #### Results
 
@@ -84,7 +84,7 @@ Strongest numerical predictors are, as shown below, related to the trip's durati
 
 To be fair, the first two may be related in a way that longer distance trips normally take more time to conclude. This is not always true as there can be, e.g., highways that are long but allow larger speeds, thus reducing time. On the other spectrum, we could have short routes but with high traffic, hence increasing the time.
 
-It is interesting to see that the deadhead time has a small effect (0.18677024440168244) compared to the rest
+It is interesting to see that deadhead time has a comparatively small association (Spearman ρ ≈ 0.187) with total fare.
 
 Among the categorical ones, the biggest predictor is `category` with eta squared value of 0.19912893071730195. According to [this reference](https://search.r-project.org/CRAN/refmans/rstatix/html/kruskal_effsize.html), values >= 0.14 are said to have large effect. The `category` is followed by driver and vehicle ids (both ~0.13, now with medium effect).
 
@@ -106,11 +106,11 @@ The `category` likely means a service class. For instance, Uber in Brazil has Ub
  │ Passenger-trip duration     │ -0.131     │
  └─────────────────────────────┴────────────┘
 
-The correlations work in reverse here. For instance, longer trips mean smaller fare/engaged hour. This may make sense from the formula given that the response variable has the time in the denominator.
+The correlations work in reverse here. For instance, longer durations are associated with smaller fare per engaged hour. This may make sense given that the response variable has time in the denominator.
 
-Even so, it is interesting to see that the second best predictor is the deadhead time, meaning that better revenues/time are associated with picking vehicles closer to the pickup point.
+Even so, it is interesting to see that the second-strongest numeric association is with deadhead time: higher revenue per engaged hour is associated with shorter deadhead-to-pickup times. This supports investigating dispatch policies with shorter pickup approaches, but does not itself establish their causal benefit.
 
-Finally, we can see that the trip distance has a much smaller effect (value 0.0660071505781954) than the time.
+Finally, trip distance has a much smaller raw association (Spearman ρ ≈ 0.066) than the duration variables.
 
 Among the categorical ones, we have
 
@@ -118,7 +118,7 @@ Among the categorical ones, we have
  - Trip hour: ≈ 0.068 (medium effect)
  - Driver ID: ≈ 0.056 (small effect)
 
-The category is again a good predictor or fare, and the trip hour is okay. The latter is possibly affected by traffic, which also affects trip time, but this is a hypothesis that cannot be explained by the data only.
+Category again shows a substantial association with fare efficiency, and trip hour shows a moderate one. The latter could reflect traffic, which also affects trip time, but that hypothesis cannot be established from this dataset alone.
 
 ##### Fare per passenger distance
 
@@ -134,7 +134,7 @@ The category is again a good predictor or fare, and the trip hour is okay. The l
  │ Engaged duration        │ -0.485     │
  └─────────────────────────┴────────────┘
 
-Just like before, bigger trip distances mean smaller values, which also make sense given its presence in the denominator. However, it is noteworthy to see that the durations are important for this metric, differently to the fare per engaged hour where the distance was less relevant.
+Just like before, larger trip distances are associated with smaller values, which also makes sense given distance's presence in the denominator. However, it is noteworthy that durations are important for this metric, unlike fare per engaged hour, where raw distance was less relevant.
 
 Strongest categorical association:
 
@@ -158,7 +158,7 @@ Strongest categorical association:
  │ Fare per passenger mile │ Pickup cell  │ 0.177       │ 3                                 │
  └─────────────────────────┴──────────────┴─────────────┴───────────────────────────────────┘
 
-As we can see, the H3 cells are okay-ish predictors for both total fare and fare per engaged hour, but they have strong predictions for fare per passenger mile, specially the drop-off cell. It may be that some drop-off regions become more expensive to get.
+At resolution 6, the H3 cells have modest associations with total fare and fare per engaged hour, but stronger associations with fare per passenger mile, especially the drop-off cell. Some drop-off regions may therefore have higher fare per passenger mile. These comparisons remain exploratory because many cells contain few trips.
 
 #### Plots
 
@@ -166,29 +166,29 @@ The generated figures in ./data_analysis/output/figures/
 
 ##### Total fare
 
-For total fare per passenger trip distance and passenger duration, a scatterplot was created, together with a line fit using LOESS (Locally Estimated Scatterplot Smoothing). As expected from the correlation analysis, both show a definitive upward pattern.
+For total fare against passenger-trip distance and passenger duration, scatterplots were created, together with lines fitted using LOESS (Locally Estimated Scatterplot Smoothing). As expected from the correlation analysis, both show a clear upward pattern.
 
-For the category, boxplots were plotted per category. We already know from the Kruskall-Wallis test that there is a significant difference between the groups, even if not which ones are the most expensive. I guess we can make pair-wise comparisons between them if this can be deemed required. From the boxplots only it may look that the airport categories fare the best.
+For category, boxplots were plotted per category. We already know from the Kruskal–Wallis test that there is a difference across groups, even if it does not identify which specific groups differ. Pairwise comparisons could be added if needed, with an appropriate multiple-comparison adjustment. From the boxplots alone, airport categories appear to have the highest fares.
 
 ##### Fare per engaged hour (FH)
 
-The FH smoothed line reduces when deadhead distances increase, until a point where this flattens a bit. This may be an indication that picking vehicles closer to the pickup location can favour this metric, although we cannot prove from the data only.
+The FH smoothed line decreases as deadhead-to-pickup time increases, before flattening somewhat. This is consistent with shorter pickup approaches being associated with higher fare efficiency, although a causal benefit of closer-vehicle dispatching cannot be established from this dataset alone.
 
-In terms of book hour, it seems the cheaper prices happen between 9h and 22h, meaning London can be a busy city. Between 6h-8h we get slightly larger fares per engaged hour.
+In terms of booking hour, fare per engaged hour appears lower between 9h and 22h, while slightly higher values occur between 6h and 8h. This is consistent with time-varying traffic or demand, but the dataset does not identify the mechanism.
 
-For category, we get the same conclusion of before that airport categories may be more profitable.
+For category, airport trips again appear favourable, this time in terms of fare per engaged hour. This is not a direct measure of profit because driver costs and unobserved online time are unavailable.
 
 ##### Fare per distance (FD)
 
-Similarly to before, FD declines sharply with trip distance up to a point of flattening, meaning that increasing trip distances do not necessarily decrease this metric forever.
+Similarly to before, FD declines sharply with trip distance before the slope becomes less steep. The log–log sensitivity model still estimates a continued decline at longer distances, but with diminishing percentage changes.
 
-In terms of category, it is interesting to check that the airport ones are not the most favorable as what happened to the other two. For the point of view of drivers that may favor this metric, they may not prefer such longer trips.
+In terms of category, airport trips are not the most favourable for FD, unlike the other two responses. Drivers prioritizing this particular metric may therefore find longer airport trips less attractive, although this does not measure total hourly profit.
 
-One other interesting fact is that FD becomes bigger for drop-offs closer to the center and for places much farther.
+One other interesting pattern is that FD becomes larger for drop-offs closer to the centre and in some places much farther away. The distant-cell pattern is based on sparse observations and should be treated as exploratory rather than evidence of a general spatial association.
 
 #### Linear regression
 
-Once we have a good idea of which variables are most correlated with each response variable, we can finally create (multi-variate) linear regression models to better understand the effect of each predictor to the revenues.
+Once we have a good idea of which variables are most associated with each response, we can create multivariable linear regression models to better understand each predictor's adjusted association with revenue.
 
 ##### Total fare
 
@@ -239,7 +239,7 @@ Distance remains negatively associated after category adjustment:
 
 Category differences also persist after distance adjustment. For example, relative to standard Bolt [Greater London], Heathrow has a positive adjusted coefficient. This contrasts with its lower raw £/mile and illustrates why adjustment matters. However, this model has the weakest diagnostics and should be interpreted cautiously.
 
-##### Category effect
+##### Category associations
 
 I noticed that, for both the first two revenues, the coefficients of the categories are large and most confidence intervals do not touch zero. Here is an explanation about them.
 
@@ -273,7 +273,7 @@ The corresponding 95% confidence intervals all exclude zero. For example:
 - Greater London TO Airport total fare: £1.51 to £6.55
 - Greater London TO Airport engaged-hour rate: £2.89 to £8.50/hour
 
-So your reading is correct: there is evidence of an airport/category premium beyond what distance and duration alone explain.
+This indicates an airport/category premium in the observed data beyond what distance and duration alone explain.
 
 Important points:
 
@@ -281,9 +281,8 @@ Important points:
 - The airport groups contain approximately 21–40 observations, so they are usable but still relatively small.
 - Coefficients compare each category with the reference. They do not show that Heathrow differs significantly from Central London TO Airport, for example.
 - Category combines product, geography, airport status, and sometimes pre-booking. We cannot identify which aspect produces the association.
-- The coefficient p-values have not received a separate categorical post-hoc multiple-comparison adjustment. Effect sizes and confidence intervals are more useful here than declaring
-every category “significant”.
-- The pooled Other coefficient is not a meaningful product-level effect because it combines unrelated rare categories.
+- The coefficient p-values have not received a separate categorical post-hoc multiple-comparison adjustment. Effect sizes and confidence intervals are more useful here than declaring every category “significant”.
+- The pooled Other coefficient is not a meaningful product-level association because it combines unrelated rare categories.
 
 The per-mile model also gives positive adjusted airport coefficients despite low raw airport £/mile. That can be interpreted as:
 
@@ -293,8 +292,7 @@ However, because the per-mile model has the weakest functional-form diagnostics,
 
 #### Sensitivity analysis
 
-When checking for the residual graphs for each revenue type, we see that the models show violations of normality in the residuals in the QQ plot, possible heteroscedasticity, and nonlinearity -- the latter more important.
-
+When checking the residual graphs for each revenue type, the Q–Q plots show departures from normality, Scale–Location plots suggest heteroscedasticity, and Residuals-vs-Fitted plots show remaining nonlinear patterns. The latter are the most important concern for the mean specification.
 
 Each final model uses 1,604 positive-fare trips. Zero exclusions are explicitly recorded.
 
@@ -304,9 +302,9 @@ Adjusted R² = 0.836 on the log-response scale:
 
 - Distance: approximately +2.21% fare per mile
 - Passenger duration: approximately +1.67% fare per minute
-- Deadhead: effectively zero, p ≈ 0.972
+- Deadhead: no clear adjusted association, p ≈ 0.972
 
-This supports the original interpretation that deadhead does not materially explain total fare after adjustment.
+This supports the original interpretation that deadhead is not materially associated with total fare after adjustment.
 
 ##### Log engaged-hour revenue with deadhead spline
 
@@ -325,14 +323,13 @@ Adjusted R² = 0.756:
 - Distance elasticity: -0.425
 - 95% CI: approximately -0.445 to -0.406
 
-Thus, a 1% longer trip is associated with approximately 0.42% lower fare per passenger mile, holding category constant. The back-transformed curve is strictly decreasing and avoids the
-original model’s negative fitted values.
+Thus, a 1% longer trip is associated with approximately 0.42% lower fare per passenger mile, holding category constant. The back-transformed curve is strictly decreasing and avoids the original model’s negative fitted values.
 
 These R² values are on log-response scales and should not be directly compared with the raw-response models.
 
 ##### Airport associations
 
-The airport effects also persist in multiplicative form. Relative to standard Greater London:
+The airport-category associations also persist in multiplicative form. Relative to standard Greater London:
 
 ┌─────────────────────────┬───────────────────────────────┐
 │ Response                │ Heathrow adjusted association │
@@ -346,27 +343,93 @@ The airport effects also persist in multiplicative form. Relative to standard Gr
 
 The other airport-category coefficients are also generally positive, although the total-fare confidence interval for Greater London TO Airport now just crosses zero.
 
-The full diagnostics are still not perfect, but even with the transformations the results remained the same. Hence, this gives a defensible stopping point for part 1.
+The full diagnostics are still not perfect, but the main directions and conclusions remained consistent after the transformations. Hence, this gives a defensible stopping point for Part 1.
 
 ### Conclusion
 
-We can determine that:
+The main conclusions are:
 
 #### Total fare
 
-- There is a high correlation with trips that are longer, followed by the trip duration. It seems distance is a better predictor in this case
-- The Deadhead-to-pickup time seems insignificant to the total fare, hence possibly showing that the starting position of a vehicle does not have impact on it
-- Category is relevant, and it seems that airport related ones are pricier service classes and indicate a larger total fare.
+- Total fare is strongly associated with both passenger-trip duration and distance. Spearman's ρ is slightly higher for duration (0.897) than distance (0.873), and both remain positive after adjustment; their coefficients should not be ranked directly because they have different units.
+- Deadhead-to-pickup time is not clearly associated with total fare after adjustment. This does not imply that vehicle starting position has no operational impact, particularly on fare per engaged hour.
+- Category is relevant, and airport-related categories are associated with larger total fares even after adjustment. Category bundles product and geography, so this is not necessarily a pure service-class effect.
 
 #### Fare per engaged hour
 
-- Distance is again highly positively correlated to it
-- On the other had, the Deadhead-to-pickup time is negatively correlated with it, and apparently as strong as the previous one. This may be an indication that drivers are not paid to approach the customer, hence suggesting that favoring vehicles that are closer to the pickup location can be better decision
-- Right after, we have passenger duration also negatively correlated with it.
-- Like before, category is also relevant, with airports producing larger fares per hour
+- Distance has a weak raw Spearman correlation (ρ ≈ 0.066), but a positive adjusted association after controlling for passenger duration, deadhead time, category, and hour.
+- Deadhead-to-pickup time has a strong negative raw and adjusted association. This is consistent with drivers not being directly paid for the pickup approach and supports investigating shorter-approach dispatching, without claiming a proven causal benefit.
+- Passenger-trip duration is also negatively associated with fare per engaged hour after adjustment.
+- Category is relevant here as well, with airport-related categories associated with larger fares per engaged hour.
 
 #### Fare per distance
 
-- It is negatively associated with trip distance, which makes sense given this term is in the denominator
-- Category differences also remain, even after distance adjustment
-- However, this model has the weakest diagnostics and we should refrain from strong opinions on it.
+- It is negatively associated with trip distance, which makes sense given this term is in the denominator.
+- Category differences also remain, even after distance adjustment.
+- The raw-scale model has the weakest diagnostics, so its individual coefficients require caution. The log–log sensitivity model provides a more suitable functional form and preserves the negative distance association, but the analysis remains observational.
+
+## Part 2: All trips
+
+The goal of this part is to try to infer which parameters produce a better chance of getting a `Finished` trip. We _believe_ that getting more trips may increase the revenue types. Keep in mind that this hypothesis cannot be proven by the data and we may need simulations next to confirm it.
+
+### Pre-processing
+
+The not-`Finished` trips do not get a `distance_in_miles` parameter filled, likely because they lack the path followed by the car. However, given the previous results, we believe this to be an important variable to be known, hence we'll try to supply it with distance calculations here.
+
+#### Great circle distance
+
+(Note from Kimicode)
+
+Implemented a separate Python project in distance_estimation/, with haversine distance calculated for every request and validated against finished trips.
+
+##### Results
+
+All 5,576 requests received an estimate. Validation included all 1,608 finished trips, retaining anomalous records.
+
+┌────────────────────────────────────┬─────────────┐
+│ Measure                            │ Result      │
+├────────────────────────────────────┼─────────────┤
+│ Pearson correlation                │ 0.955       │
+├────────────────────────────────────┼─────────────┤
+│ Spearman correlation               │ 0.953       │
+├────────────────────────────────────┼─────────────┤
+│ Pearson after log1p transformation │ 0.944       │
+├────────────────────────────────────┼─────────────┤
+│ MAE                                │ 2.278 miles │
+├────────────────────────────────────┼─────────────┤
+│ Median absolute error              │ 1.380 miles │
+├────────────────────────────────────┼─────────────┤
+│ RMSE                               │ 3.831 miles │
+├────────────────────────────────────┼─────────────┤
+│ Median recorded/haversine ratio    │ 1.413       │
+├────────────────────────────────────┼─────────────┤
+│ Absolute error within 1 mile       │ 34.5%       │
+└────────────────────────────────────┴─────────────┘
+
+The descriptive relationship is:
+
+```text
+recorded_miles = 0.410 + 1.355 × haversine_miles
+```
+
+##### Interpretation
+
+Haversine captures the broad trip-length ordering very well, but it systematically underestimates recorded distance. The typical recorded trip is approximately 40% longer than its straight-line counterpart.
+
+Correlation is also weaker within distance bands, particularly for short trips. Therefore, I would not use haversine as a direct substitute for road miles or apply a single correction multiplier. It remains useful as a geometric feature and fallback.
+
+The validation also identified 13 comparison-review flags:
+
+- Six nearly coincident-endpoint trips with more than two recorded miles.
+- Two exactly coincident-endpoint trips with positive recorded distances.
+- Seven trips whose recorded distance was more than one mile below haversine.
+
+These records were retained and flagged, not removed. OSRM cannot repair inconsistencies between supplied endpoints and recorded distances.
+
+Overall: the results justify trying local OSRM for more realistic distance and duration features in Part 2.
+
+##### Anomalies
+
+- Some records have a too much greater `distance_in_miles` when the haversine is < 0.1 mile. My belief is that the driver may have taken roundabout paths or took wrong tours, hence increasing it. Of course, this cannot be proven as I don't even know if the `distance_in_miles` measures the car mileage between the start and end with sensors or whatever, hence it is plain speculation.
+
+- Some distances are below haversine, which I honestly cannot explain
