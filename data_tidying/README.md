@@ -31,3 +31,34 @@ Restricts the data to `status == "Finished"` for Part 1. It parses types and coo
 Each derived fare is computed only when its corresponding eligibility flag is true; otherwise it is `NA`. Fare per passenger mile depends only on positive recorded distance, so it can remain available for a row whose incomplete event history prevents fare per engaged hour.
 
 The script does not remove zero-fare/zero-distance rows or impute missing event history.
+
+### `02_tidy_request_outcomes.R`
+
+Retains all requests for Part 2. It parses types and coordinates and adds:
+
+- `trip_succeeded` and `trip_failed`;
+- an observed acceptance-timestamp flag rather than assuming all timestamps agree with status;
+- booking date/day;
+- coordinate, timestamp, duration, duplicate-ID, negative-value, and acceptance/status review flags.
+
+It preserves structural missingness for requests that never reached later lifecycle stages. It does not create fake realized distances, durations, or fares for unsuccessful requests.
+
+## Outputs
+
+Generated files are written to `output/`:
+
+- `completed_trips_tidy.csv`
+- `completed_trips_audit_summary.csv`
+- `completed_trips_missingness.csv`
+- `completed_trips_review_flags.csv`
+- `request_outcomes_tidy.csv`
+- `request_outcomes_audit_summary.csv`
+- `request_outcomes_status_summary.csv`
+- `request_outcomes_missingness_by_status.csv`
+- `request_outcomes_review_flags.csv`
+
+Review flags identify records for inspection; they do not automatically imply that a record is wrong or should be deleted.
+
+Timestamps are parsed without performing any timezone conversion because the source timezone is undocumented. Monetary floating-point artefacts are retained in the tidy data and should be rounded only for presentation.
+
+Coordinate range checks only test whether values can be valid latitude/longitude coordinates. London geographic coverage will be checked separately, potentially with an origin/destination map.
