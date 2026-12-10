@@ -13,6 +13,7 @@ The two analyses are intentionally independent and can be rerun separately:
 ```bash
 Rscript data_tidying/01_tidy_completed_trips.R
 Rscript data_tidying/02_tidy_request_outcomes.R
+Rscript data_tidying/03_append_request_distances.R
 ```
 
 Both scripts locate their own directory, so these commands work from the project root. They require R and tidyverse; no plotting or external spatial packages are used.
@@ -43,6 +44,12 @@ Retains all requests for Part 2. It parses types and coordinates and adds:
 
 It preserves structural missingness for requests that never reached later lifecycle stages. It does not create fake realized distances, durations, or fares for unsuccessful requests.
 
+### `03_append_request_distances.R`
+
+Joins the independently validated geometric/OSRM features from `input/request_distance_features.csv` onto every Part 2 request by unique `trip_id`. The source is a copied snapshot of `distance_estimation/output/request_street_distances.csv`.
+
+The script validates one-to-one coverage, unchanged outcomes/statuses/recorded distances, and complete successful OSRM coverage. It writes `request_outcomes_tidy_with_distances.csv` and `request_distance_append_audit.csv` without overwriting the original tidy request file. Street distance is an estimated dispatch-time feature, not realized mileage.
+
 ## Outputs
 
 Generated files are written to `output/`:
@@ -56,6 +63,8 @@ Generated files are written to `output/`:
 - `request_outcomes_status_summary.csv`
 - `request_outcomes_missingness_by_status.csv`
 - `request_outcomes_review_flags.csv`
+- `request_outcomes_tidy_with_distances.csv`
+- `request_distance_append_audit.csv`
 
 Review flags identify records for inspection; they do not automatically imply that a record is wrong or should be deleted.
 

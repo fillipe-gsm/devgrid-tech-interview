@@ -491,3 +491,91 @@ Retrieval
  - Much longer recorded distances could reflect detours, wrong turns, or other longer paths, but inconsistent coordinates or unknown mileage semantics cannot be ruled out.
  - Distances below haversine cannot be explained by normal road-network circuity between identical endpoints. Coordinate/data semantics remain possible explanations.
  - Modest differences below OSRM are less concerning because drivers may choose different valid routes.
+
+Data analysis
+
+I decided to move on to a (logistic) regression at once and check the effect of pertaining independent variables directly.
+
+Approach
+
+I used logistic regression rather than ordinary linear regression because the response is binary:
+
+```text
+trip_succeeded = Finished versus any other status
+```
+
+The model uses only dispatch-time features:
+
+- OSRM street distance
+- Pickup/dropoff coordinate trends
+- Service category
+- Booking hour/day
+- Scheduled status
+- Payment type
+- Driver fixed effects
+
+Vehicle ID/model were excluded because they are effectively properties of the driver and cannot be separately identified alongside driver fixed effects.
+
+I did not use iterative p-value deletion. Instead, I checked rank/convergence, numeric VIFs, joint predictor-group tests, effect sizes, calibration, and a nonlinear distance sensitivity
+model.
+
+Actual deadhead was excluded. Its missingness directly reflects funnel progression: it is unavailable for all rejected/nonresponse/driver-cancelled requests. An NA indicator would
+therefore reveal the outcome rather than estimate a driver-facing deadhead incentive.
+
+Main results
+
+All 5,576 requests were included, with 1,608 successes and 42 driver clusters.
+
+Model diagnostics:
+
+- ROC AUC: 0.736
+- McFadden pseudo-R²: 0.123
+- Brier score: 0.176
+- Numeric VIFs: 1.04–1.60
+- Full-rank model; both primary and sensitivity models converged
+
+Strongest adjusted predictor groups
+
+1. Booking hour
+2. Service category
+3. Booking day
+4. Pickup/dropoff coordinate trends
+
+Driver-specific raw success rates also vary considerably, supporting their inclusion as controls. These are not interpreted as causal driver effects.
+
+Street distance
+
+The adjusted linear association is small and uncertain:
+
+- OR 0.993 per mile
+- 95% CI 0.966–1.020
+- p ≈ 0.634
+
+Raw success is U-shaped across distance bands, but the three-df spline model did not improve meaningfully:
+
+- AIC: 6,052, versus 6,050 for linear distance
+- Joint spline p ≈ 0.657
+
+Therefore, the simpler model was retained. Distance’s raw pattern appears largely explained by category, geography, time, and driver composition.
+
+Category examples
+
+Relative to Bolt [Greater London]:
+
+┌───────────────────────────┬─────────────┬───────────┐
+│ Category                  │ Adjusted OR │ 95% CI    │
+├───────────────────────────┼─────────────┼───────────┤
+│ Comfort Central London    │ 4.34        │ 2.51–7.49 │
+├───────────────────────────┼─────────────┼───────────┤
+│ Central London TO Airport │ 2.25        │ 1.22–4.14 │
+├───────────────────────────┼─────────────┼───────────┤
+│ Central London            │ 1.33        │ 1.07–1.66 │
+├───────────────────────────┼─────────────┼───────────┤
+│ Comfort Greater London    │ 2.11        │ 1.18–3.80 │
+└───────────────────────────┴─────────────┴───────────┘
+
+These are odds ratios, not probability multipliers, and category groups remain relatively small.
+
+Hours 6, 7, and 8 have positive adjusted associations relative to hour 13. Friday and Saturday also have positive associations relative to Monday.
+
+Scheduled status and payment type show no clear adjusted associations.

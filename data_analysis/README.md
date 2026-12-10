@@ -169,3 +169,77 @@ Driver-clustered covariance and `G - 1` inference are retained. Coefficient outp
 The partial plots back-transform predictions at reference categories/hours and median numeric predictors. They represent adjusted central tendencies, not causal effects or arithmetic-mean predictions. R-squared and RMSE values from raw-response and log-response models are on different scales and must not be compared directly.
 
 The sensitivity models preserve the principal conclusions: negligible deadhead association with total fare, a smooth negative deadhead relationship with engaged-hour revenue, positive distance elasticity in the engaged-hour model, and negative distance elasticity in fare per mile. Airport category associations also remain positive. Diagnostics improve in important respects but are not treated as perfect.
+
+## Part 2: request success logistic regression
+
+Run from the project root:
+
+```bash
+Rscript data_tidying/03_append_request_distances.R
+Rscript data_analysis/05_model_request_success.R
+```
+
+The appended tidy input is `input/request_outcomes_tidy_with_distances.csv`, copied from the Part 2 tidying output. The response is `trip_succeeded`: `Finished` versus every other status. All 5,576 requests and 42 drivers are used; 1,608 requests succeeded (28.84%).
+
+Logistic regression is used rather than ordinary linear regression because the response is binary. The primary pre-specified model is:
+
+```text
+trip_succeeded ~
+    street_distance_miles
+    + pickup_lat_0_1deg + pickup_lon_0_1deg
+    + dropoff_lat_0_1deg + dropoff_lon_0_1deg
+    + category_group + trip_hour_group + booking_day_of_week
+    + is_scheduled + payment_type + driver_group
+```
+
+Category, hour, and driver levels with fewer than 20 requests are pooled. Coordinate coefficients represent simple linear trends per 0.1 degree, not a complete spatial specification. Driver fixed effects control repeated driver behaviour. Vehicle ID/model are excluded because each driver effectively has one vehicle/model, so those effects are not separately identifiable alongside driver fixed effects.
+
+Realized passenger duration, actual deadhead, final fare, and other post-dispatch outcomes are excluded. Actual deadhead is present for nearly all finished trips but absent for all driver-rejected, nonresponse, and driver-cancelled requests; it is only sporadically present for other accepted failures. An NA indicator would therefore encode the funnel/outcome rather than a quoted deadhead incentive. The current data cannot identify whether longer driver-facing pickup estimates cause rejection.
+
+### Inference and model checking
+
+- Driver-clustered covariance and 41 cluster degrees of freedom are used for non-driver coefficients.
+- Cluster-robust inference is deliberately not reported for driver fixed-effect coefficients themselves, because each belongs to one driver cluster.
+- The model matrix is full rank and both primary/spline models converge.
+- Numeric VIFs range from 1.04 to 1.60.
+- Pre-specified joint Wald tests compare predictor groups; variables are not iteratively deleted because of small p-values.
+- BH-adjusted p-values are supplied alongside effect sizes and confidence intervals.
+- Calibration, grouped rates, influential observations, and model-standardized distance curves are included.
+
+The primary model has ROC AUC 0.736, McFadden pseudo-R-squared 0.123, Tjur R-squared 0.144, and Brier score 0.176. These are in-sample association diagnostics, not evidence of held-out predictive performance.
+
+### Main adjusted findings
+
+- Street distance has little linear association after adjustment: OR 0.993 per mile (95% CI 0.966–1.020). Raw success is U-shaped by distance band, but a three-df distance spline does not improve fit (AIC 6,052 versus 6,050; joint clustered Wald p = 0.657). The simpler model is therefore retained.
+- Booking hour and category are the clearest non-driver predictor groups. Booking day and simple coordinate trends also show adjusted associations.
+- Scheduled status and payment type do not show clear adjusted associations.
+- Examples relative to `Bolt [Greater London]` include Comfort Central London OR 4.34 (95% CI 2.51–7.49), Central London TO Airport OR 2.25 (1.22–4.14), and Central London OR 1.33 (1.07–1.66). Category groups remain modest in size and combine product/geography, so these are not causal category premiums.
+- Relative to hour 13, hours 6, 7, and 8 have positive adjusted associations. Early-morning raw rates require care because some adjacent hours have small counts.
+- Driver-specific raw success baselines vary substantially. Driver fixed effects are controls, not operational recommendations.
+
+All results are observational associations. Overall success also combines nonresponse, rejection, rider cancellation, driver cancellation, and no-show; the funnel should be separated before assigning behavioural mechanisms.
+
+### Part 2 outputs
+
+- `output/request_success_logistic_coefficients.csv`
+- `output/request_success_logistic_model_summary.csv`
+- `output/request_success_predictor_group_tests.csv`
+- `output/request_success_numeric_vif.csv`
+- `output/request_success_driver_vehicle_structure.csv`
+- `output/request_success_predictions.csv`
+- `output/request_success_influential_observations.csv`
+- `output/request_success_rates_by_group.csv`
+- `output/request_success_status_summary.csv`
+- `output/request_success_post_dispatch_missingness.csv`
+- `output/request_success_calibration_by_decile.csv`
+- `output/request_success_logistic_spline_coefficients.csv`
+- `output/request_success_model_comparison.csv`
+- `output/request_success_distance_spline_joint_test.csv`
+- `output/request_success_distance_partial_curves.csv`
+- `output/figures/request_success_by_street_distance.png`
+- `output/figures/request_success_by_category.png`
+- `output/figures/request_success_by_trip_hour.png`
+- `output/figures/request_success_logistic_calibration.png`
+- `output/figures/request_success_distance_partial_curves.png`
+
+The distance curves average predictions over all observed requests at each distance through the 99th percentile. They are model-standardized associations, not causal effects.
