@@ -172,15 +172,14 @@ fit_and_audit <- function(
   coefficients <- clustered_coefficients(model, data, response, model_name)
   fitted_values <- fitted(model)
   residuals <- residuals(model)
-  numeric_predictors <- if (include_duration_time) {
+  numeric_predictors <- intersect(
     c(
       "distance_in_miles",
       "passenger_trip_duration_min",
       "deadhead_to_pickup_duration_min"
-    )
-  } else {
-    "distance_in_miles"
-  }
+    ),
+    names(coef(model))
+  )
 
   model_summary <- summary(model)
   model_aic <- AIC(model)
@@ -253,7 +252,7 @@ fit_and_audit <- function(
 }
 
 results <- list(
-  fit_and_audit(
+  total_fare = fit_and_audit(
     response = "trip_price_in_pound",
     model_name = "total_fare",
     include_duration_time = TRUE,
@@ -264,7 +263,17 @@ results <- list(
       category_group +
       trip_hour_group
   ),
-  fit_and_audit(
+  total_fare_no_deadhead = fit_and_audit(
+    response = "trip_price_in_pound",
+    model_name = "total_fare_no_deadhead",
+    include_duration_time = TRUE,
+    predictor_formula = trip_price_in_pound ~
+      distance_in_miles +
+      passenger_trip_duration_min +
+      category_group +
+      trip_hour_group
+  ),
+  engaged_hour = fit_and_audit(
     response = "fare_per_engaged_hour",
     model_name = "engaged_hour",
     include_duration_time = TRUE,
@@ -275,13 +284,40 @@ results <- list(
       category_group +
       trip_hour_group
   ),
-  fit_and_audit(
+  passenger_mile = fit_and_audit(
     response = "fare_per_passenger_mile",
     model_name = "passenger_mile",
     include_duration_time = FALSE,
     predictor_formula = fare_per_passenger_mile ~
       distance_in_miles + category_group
   )
+)
+
+simulation_model <- results$total_fare_no_deadhead$model
+simulation_coefficients <- as.list(coef(simulation_model))
+simulation_spec <- list(
+  model_name = "total_fare_no_deadhead",
+  response = "trip_price_in_pound",
+  distance_term = "distance_in_miles",
+  passenger_duration_term = "passenger_trip_duration_min",
+  includes_deadhead = FALSE,
+  rare_level = other_level,
+  minimum_level_size = minimum_level_size,
+  category_levels = levels(simulation_model$model$category_group),
+  hour_levels = levels(simulation_model$model$trip_hour_group),
+  coefficients = simulation_coefficients,
+  prediction_floor_gbp = 0,
+  note = paste(
+    "Simulation fare scenario only. Passenger distance and duration are",
+    "OSRM proxies in simulation; deadhead has no direct fare contribution."
+  )
+)
+jsonlite::write_json(
+  simulation_spec,
+  file.path(output_dir, "simulation_total_fare_no_deadhead_spec.json"),
+  auto_unbox = TRUE,
+  pretty = TRUE,
+  digits = NA
 )
 
 write_csv(

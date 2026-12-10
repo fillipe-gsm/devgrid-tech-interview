@@ -102,12 +102,16 @@ Run from the project root:
 Rscript data_analysis/part1_completed_trips/03_model_completed_trip_revenue.R
 ```
 
-The script fits three pre-specified models:
+The script fits the three pre-specified models plus a deadhead-free total-fare variant for simulation:
 
 ```text
 trip_price_in_pound
     ~ distance_in_miles + passenger_trip_duration_min
     + deadhead_to_pickup_duration_min + category_group + trip_hour_group
+
+trip_price_in_pound  [model = total_fare_no_deadhead]
+    ~ distance_in_miles + passenger_trip_duration_min
+    + category_group + trip_hour_group
 
 fare_per_engaged_hour
     ~ distance_in_miles + passenger_trip_duration_min
@@ -119,7 +123,7 @@ fare_per_passenger_mile
 
 Engaged duration and in-route duration are deliberately excluded because they overlap with component durations. Category levels and hours with fewer than 20 observations are pooled within each model dataset. The most frequent category/hour is the reference level; references and group counts are included in the outputs.
 
-The total-fare and engaged-hour models each use 1,605 complete trips across 40 drivers. The per-mile model uses 1,607 trips with positive distance. Zero fares are retained. Numeric coefficients remain in their original units.
+Both total-fare variants and the engaged-hour model each use 1,605 complete trips across 40 drivers. The no-deadhead variant has adjusted R-squared 0.919 and RMSE £3.31. It prevents simulated dispatch time from mechanically changing predicted passenger fare; it is a scenario specification, not a causal fare model. The per-mile model uses 1,607 trips with positive distance. Zero fares are retained. Numeric coefficients remain in their original units.
 
 Standard errors and confidence intervals use `sandwich::vcovCL()` clustered by driver, with `G - 1` degrees of freedom for 40 driver clusters. This addresses within-driver dependence and heteroscedasticity in coefficient uncertainty, but does not correct functional-form misspecification.
 
@@ -131,6 +135,8 @@ Standard errors and confidence intervals use `sandwich::vcovCL()` clustered by d
 - `output/completed_trips_model_influential_observations.csv`: ten largest Cook's-distance observations per model.
 - `output/completed_trips_model_predictor_groups.csv`: pooled group sizes and reference levels.
 - `output/figures/model_total_fare_diagnostics.png`
+- `output/figures/model_total_fare_no_deadhead_diagnostics.png`
+- `output/simulation_total_fare_no_deadhead_spec.json`: coefficients, factor levels, references, and prediction floor exported for `fleet_simulation/`.
 - `output/figures/model_engaged_hour_diagnostics.png`
 - `output/figures/model_passenger_mile_diagnostics.png`
 
