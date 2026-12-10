@@ -6,6 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "h3>=4.2,<5",
     "folium>=0.19,<1",
+    "pandas>=2.2,<3",
 ]
 
 [tool.uv]

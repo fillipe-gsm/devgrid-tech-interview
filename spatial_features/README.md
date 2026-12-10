@@ -102,3 +102,39 @@ http://localhost:8765/dropoff_h3_res6_fare_per_mile_map.html
 ```
 
 The map uses medians to reduce sensitivity to extreme short-trip ratios. Spatial differences remain unadjusted for distance, category, time, and driver mix.
+
+## Part 2 request-funnel H3 features
+
+All requests, including unsuccessful ones, use a separate input snapshot: `input/request_outcomes_tidy_with_distances.csv`.
+
+Generate resolution-6 cells with:
+
+```bash
+uv run --project spatial_features python spatial_features/add_request_h3_cells.py
+```
+
+This writes `output/request_outcomes_h3_res6.csv` and `output/request_h3_res6_occupancy_audit.csv`. There are 82 pickup and 137 dropoff cells. At least 30 requests are present in 30 pickup and 37 dropoff cells, covering 93.1% and 91.7% of requests respectively.
+
+The R script `../data_analysis/07_spatial_request_funnel.R` calculates response, acceptance, and completion rates with stage-eligible denominators, Wilson intervals, and a primary reliability threshold of 30 eligible requests. Its wide output is copied to `input/request_h3_cell_funnel_rates_wide.csv` for mapping.
+
+Create the interactive map with:
+
+```bash
+uv run --project spatial_features python spatial_features/plot_request_funnel_maps.py
+```
+
+Then serve the output:
+
+```bash
+python -m http.server 8765 --directory spatial_features/output
+```
+
+Open:
+
+```text
+http://localhost:8765/request_funnel_h3_res6_map.html
+```
+
+The map provides pickup/dropoff layers for response, acceptance among responders, and completion among accepted requests. Pickup-cell acceptance is shown initially. Cells below 30 stage-eligible requests are faded and dashed. Popups retain exact request/status counts and all three conditional rates.
+
+H3 IDs are nominal spatial bins. These maps are descriptive and unadjusted for category, time, driver, and trip mix. Sparse or extreme cells should not support causal zone claims. `output/request_funnel_h3_res6_preview.png` is a headless-browser preview of the initial layer.

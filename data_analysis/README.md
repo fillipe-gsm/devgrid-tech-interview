@@ -281,3 +281,35 @@ These are conditional observational associations among requests reaching each st
 - `output/figures/request_funnel_rates_by_distance.png`
 - `output/figures/request_funnel_distance_odds_ratios.png`
 - `output/figures/request_funnel_model_calibration.png`
+
+## Part 2: H3 spatial funnel analysis
+
+Generate cells and run the descriptive analysis with:
+
+```bash
+uv run --project spatial_features python spatial_features/add_request_h3_cells.py
+Rscript data_analysis/07_spatial_request_funnel.R
+uv run --project spatial_features python spatial_features/plot_request_funnel_maps.py
+```
+
+Resolution 6 is used for all 5,576 requests. H3 IDs are treated as nominal spatial bins. The analysis is descriptive rather than adding dozens of sparse cell coefficients to the stage regressions.
+
+There are 82 pickup and 137 dropoff cells. Response, acceptance, and completion rates use their respective eligible denominators, with Wilson intervals and a primary reliability threshold of 30 eligible requests. For acceptance among responders, 23 pickup and 23 dropoff cells meet the threshold, covering 88.6% and 83.0% of responders respectively.
+
+Reliable-cell acceptance extremes range from approximately 48% to 90% for pickup cells, with broad variation for dropoff cells as well. These are unadjusted differences and may reflect category, time, driver, and trip mix; they are not causal zone effects.
+
+### H3 outputs
+
+- `output/request_h3_cell_funnel_rates_wide.csv`
+- `output/request_h3_cell_funnel_rates.csv`
+- `output/request_h3_reliability_summary.csv`
+- `output/request_h3_reliable_acceptance_extremes.csv`
+- `output/figures/request_h3_acceptance_reliable_extremes.png`
+- `../spatial_features/output/request_funnel_h3_res6_map.html`
+- `../spatial_features/output/request_funnel_h3_res6_preview.png`
+
+## Fleet size and driver–vehicle assignment
+
+`output/request_fleet_assignment_assessment.md` documents why fleet-size and reassignment effects are not identifiable here. There are 42 drivers, 41 vehicles, and almost one vehicle per driver, so driver fixed effects absorb vehicle/model. Driver-specific outcome variation mixes behaviour, assignment, working time, geography, and request mix.
+
+The extract also lacks online supply, sessions, unmatched demand, and post-dropoff availability. It therefore cannot estimate the effect of changing fleet size. Reassignment would require within-driver assignment variation or an experiment. Simulation could explore these questions only under explicitly assumption-driven scenarios.
