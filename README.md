@@ -231,6 +231,21 @@ The dataset supports a clear descriptive story:
 
 The appropriate interview outcome is therefore a set of prioritized operational hypotheses and data requirements—not a claim that the optimal fleet, dispatch, or acceptance policy has been identified.
 
+## Part 3: assumption-driven fleet simulation
+
+The `fleet_simulation/` uv/Python project uses SimPy to replay all 5,576 observed request arrivals while tracking active driver–vehicle units, vehicle positions, retries, travel times, and terminal outcomes. The expanded baseline compares random and nearest-first dispatch across 20/30/42/60 units and one/three/five maximum attempts, with five seeds per scenario (120 runs).
+
+A separate Part 1 total-fare model without deadhead supplies passenger-fare predictions. Thus, deadhead affects efficiency through vehicle time and subsequent availability, not through a direct fare coefficient.
+
+Baseline simulation patterns include:
+
+- Nearest-first substantially reduces deadhead and increases fare per engaged hour, but has little effect on completion or revenue per fleet-online hour.
+- Paired comparisons do not show a consistent random-dispatch total-fare advantage: random was higher in 21/60 pairs and averaged £249 less than nearest-first.
+- Additional attempts increase completion and total fare by construction, but can increase waiting and staleness.
+- Larger fleets reduce staleness when retries are allowed, but fixed demand dilutes revenue per fleet-online hour.
+
+These are conditional scenario results, not operational forecasts or evidence of an optimal fleet. See `fleet_simulation/README.md` and `fleet_simulation/output/simulation_summary.md` for assumptions, commands, results, and validation.
+
 ## Reproducibility
 
 - Tidying: `data_tidying/`
@@ -238,4 +253,5 @@ The appropriate interview outcome is therefore a set of prioritized operational 
 - Request-success/funnel/H3 analysis: `data_analysis/part2_request_outcomes/` (scripts 05–07)
 - Distance estimation and validation: `distance_estimation/`
 - H3 features and interactive maps: `spatial_features/`
-- Detailed methodology and output inventories: `data_analysis/README.md`, `data_tidying/README.md`, `distance_estimation/README.md`, and `spatial_features/README.md`
+- SimPy fleet scenarios: `fleet_simulation/`
+- Detailed methodology and output inventories: `data_analysis/README.md`, `data_tidying/README.md`, `distance_estimation/README.md`, `spatial_features/README.md`, and `fleet_simulation/README.md`
