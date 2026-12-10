@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 *.pyc
+
+# Exclude heavy OSRM data
+geofabrik_data
