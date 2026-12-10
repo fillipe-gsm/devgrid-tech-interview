@@ -162,7 +162,7 @@ At resolution 6, the H3 cells have modest associations with total fare and fare 
 
 #### Plots
 
-The generated figures in ./data_analysis/output/figures/
+The generated figures are in `data_analysis/part1_completed_trips/output/figures/`.
 
 ##### Total fare
 

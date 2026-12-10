@@ -1,19 +1,27 @@
-# Completed-trip data analysis
+# Data analysis
 
-This directory is separate from `../data_tidying/`. Its input is a copy of the tidy completed-trip data, so tidying and analysis can be rerun independently.
+The analysis is separated into two independent projects:
 
-## Input
+```text
+data_analysis/
+├── part1_completed_trips/   # scripts 01–04, input/, output/
+└── part2_request_outcomes/  # scripts 05–07, input/, output/
+```
 
-`input/completed_trips_tidy.csv` is the original copy from `../data_tidying/output/completed_trips_tidy.csv`.
+Each part has copied inputs and its own figures/tables, so tidying and analysis can be rerun independently. In the sections below, `input/` and `output/` refer to the corresponding part folder. Original filenames are unchanged.
 
-The association screen now uses `input/completed_trips_h3_res6.csv`, copied from `../spatial_features/output/completed_trips_h3_res6.csv`. It contains the same tidy rows and fields plus `pickup_h3_res6` and `dropoff_h3_res6`. This preserves the separation between tidying, spatial enrichment, and analysis.
+## Part 1 input
+
+`part1_completed_trips/input/completed_trips_tidy.csv` is the original copy from `data_tidying/output/completed_trips_tidy.csv`.
+
+The association screen uses `part1_completed_trips/input/completed_trips_h3_res6.csv`, copied from `spatial_features/output/completed_trips_h3_res6.csv`. It contains the same tidy rows and fields plus `pickup_h3_res6` and `dropoff_h3_res6`. This preserves the separation between tidying, spatial enrichment, and analysis.
 
 ## Preliminary association screen
 
 Run from the project root:
 
 ```bash
-Rscript data_analysis/01_screen_completed_trip_associations.R
+Rscript data_analysis/part1_completed_trips/01_screen_completed_trip_associations.R
 ```
 
 The three responses are screened separately:
@@ -67,7 +75,7 @@ The next analytical step is multivariable analysis where useful.
 Run from the project root:
 
 ```bash
-Rscript data_analysis/02_plot_completed_trip_associations.R
+Rscript data_analysis/part1_completed_trips/02_plot_completed_trip_associations.R
 ```
 
 The script reads the same resolution-6-enriched input and writes nine PNG files to `output/figures/`:
@@ -91,7 +99,7 @@ These are descriptive visualizations. LOESS confidence ribbons quantify smoothin
 Run from the project root:
 
 ```bash
-Rscript data_analysis/03_model_completed_trip_revenue.R
+Rscript data_analysis/part1_completed_trips/03_model_completed_trip_revenue.R
 ```
 
 The script fits three pre-specified models:
@@ -133,7 +141,7 @@ Diagnostics show non-normal tails, heteroscedasticity, and remaining nonlinear p
 Run from the project root:
 
 ```bash
-Rscript data_analysis/04_sensitivity_models.R
+Rscript data_analysis/part1_completed_trips/04_sensitivity_models.R
 ```
 
 This script fits the pragmatic sensitivity variants:
@@ -176,7 +184,7 @@ Run from the project root:
 
 ```bash
 Rscript data_tidying/03_append_request_distances.R
-Rscript data_analysis/05_model_request_success.R
+Rscript data_analysis/part2_request_outcomes/05_model_request_success.R
 ```
 
 The appended tidy input is `input/request_outcomes_tidy_with_distances.csv`, copied from the Part 2 tidying output. The response is `trip_succeeded`: `Finished` versus every other status. All 5,576 requests and 42 drivers are used; 1,608 requests succeeded (28.84%).
@@ -249,7 +257,7 @@ The distance curves average predictions over all observed requests at each dista
 Run from the project root:
 
 ```bash
-Rscript data_analysis/06_analyze_request_funnel.R
+Rscript data_analysis/part2_request_outcomes/06_analyze_request_funnel.R
 ```
 
 This separates overall success into three status-based conditional outcomes:
@@ -288,7 +296,7 @@ Generate cells and run the descriptive analysis with:
 
 ```bash
 uv run --project spatial_features python spatial_features/add_request_h3_cells.py
-Rscript data_analysis/07_spatial_request_funnel.R
+Rscript data_analysis/part2_request_outcomes/07_spatial_request_funnel.R
 uv run --project spatial_features python spatial_features/plot_request_funnel_maps.py
 ```
 
@@ -305,8 +313,8 @@ Reliable-cell acceptance extremes range from approximately 48% to 90% for pickup
 - `output/request_h3_reliability_summary.csv`
 - `output/request_h3_reliable_acceptance_extremes.csv`
 - `output/figures/request_h3_acceptance_reliable_extremes.png`
-- `../spatial_features/output/request_funnel_h3_res6_map.html`
-- `../spatial_features/output/request_funnel_h3_res6_preview.png`
+- `spatial_features/output/request_funnel_h3_res6_map.html`
+- `spatial_features/output/request_funnel_h3_res6_preview.png`
 
 ## Fleet size and driver–vehicle assignment
 

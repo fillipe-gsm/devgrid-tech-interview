@@ -4,7 +4,7 @@ This isolated Python project adds H3 cell identifiers to the completed-trip data
 
 ## Input
 
-`input/completed_trips_tidy.csv` is a copy of `../data_analysis/input/completed_trips_tidy.csv`.
+`input/completed_trips_tidy.csv` is a copy of `../data_analysis/part1_completed_trips/input/completed_trips_tidy.csv`.
 
 ## Setup and execution
 
@@ -115,7 +115,7 @@ uv run --project spatial_features python spatial_features/add_request_h3_cells.p
 
 This writes `output/request_outcomes_h3_res6.csv` and `output/request_h3_res6_occupancy_audit.csv`. There are 82 pickup and 137 dropoff cells. At least 30 requests are present in 30 pickup and 37 dropoff cells, covering 93.1% and 91.7% of requests respectively.
 
-The R script `../data_analysis/07_spatial_request_funnel.R` calculates response, acceptance, and completion rates with stage-eligible denominators, Wilson intervals, and a primary reliability threshold of 30 eligible requests. Its wide output is copied to `input/request_h3_cell_funnel_rates_wide.csv` for mapping.
+The R script `../data_analysis/part2_request_outcomes/07_spatial_request_funnel.R` calculates response, acceptance, and completion rates with stage-eligible denominators, Wilson intervals, and a primary reliability threshold of 30 eligible requests. Its wide output is copied to `input/request_h3_cell_funnel_rates_wide.csv` for mapping.
 
 Create the interactive map with:
 
