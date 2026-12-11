@@ -103,6 +103,16 @@ http://localhost:8765/dropoff_h3_res6_fare_per_mile_map.html
 
 The map uses medians to reduce sensitivity to extreme short-trip ratios. Spatial differences remain unadjusted for distance, category, time, and driver mix.
 
+## OSRM route example map
+
+To create the presentation example comparing a road route with its straight-line distance, run:
+
+```bash
+uv run --project spatial_features python spatial_features/plot_osrm_route_example.py
+```
+
+The script uses finished trip `15160037` by default and queries the local OSRM service with `overview=full` and GeoJSON geometries. This presentation-only use of route geometry is separate from `distance_estimation/`, whose production cache remains distance-only. The script writes `output/osrm_route_example_map.html` and `output/osrm_route_example_metadata.json`. Serve `output/` locally and screenshot the HTML at a 1600×900 viewport to obtain the slide PNG.
+
 ## Part 2 request-funnel H3 features
 
 All requests, including unsuccessful ones, use a separate input snapshot: `input/request_outcomes_tidy_with_distances.csv`.
