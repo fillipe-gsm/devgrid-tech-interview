@@ -78,10 +78,11 @@ Run from the project root:
 Rscript data_analysis/part1_completed_trips/02_plot_completed_trip_associations.R
 ```
 
-The script reads the same resolution-6-enriched input and writes nine PNG files to `output/figures/`:
+The script reads the same resolution-6-enriched input and writes ten PNG files to `output/figures/`:
 
 - `total_fare_vs_passenger_duration.png`
 - `total_fare_vs_distance.png`
+- `total_fare_vs_engaged_time.png`
 - `total_fare_by_category.png`
 - `total_fare_by_trip_hour.png`
 - `engaged_hour_vs_deadhead.png`
@@ -90,7 +91,11 @@ The script reads the same resolution-6-enriched input and writes nine PNG files 
 - `passenger_mile_vs_distance.png`
 - `passenger_mile_by_category.png`
 
-Continuous plots show partially transparent trip-level points and a LOESS line with a confidence ribbon. Their subtitles report the corresponding Spearman correlation. Category plots use sample-size-labelled horizontal boxplots and the same rare-level pooling rule as the association screen. The total-fare category axis uses a pseudo-log transformation for readability; the underlying values are unchanged. The hour plots show medians and interquartile ranges only for hours with at least 20 eligible trips.
+Continuous plots show partially transparent trip-level points and a LOESS line with a confidence ribbon. Their subtitles report the corresponding Spearman correlation. The total-fare/engaged-time plot uses 1,605 trips with complete engaged-time histories and has Spearman rho 0.864.
+
+For each of the five continuous plots, `output/plot_data/` also contains `_points.csv`, `_smooth.csv`, and `_metadata.csv`. The point and smooth layers are extracted from the rendered ggplot object, so downstream native plots can reproduce the same LOESS estimate and 95% confidence ribbon without refitting it. Metadata records predictor, response, eligible sample size, Spearman rho, and filenames.
+
+The three category plots additionally export `_boxplot.csv`, `_boxes.tex`, and `_metadata.csv`. These retain median ordering, sample-size labels, raw statistics, plotting coordinates, and native `pgfplots` prepared-boxplot commands. Total-fare plotting coordinates use the same pseudo-log transformation as the R figure. Outliers remain excluded only from display, not from the whisker calculations. `slides/figures_data/part1_correlation/` contains the presentation copies used by `pgfplots`. Category plots use sample-size-labelled horizontal boxplots and the same rare-level pooling rule as the association screen. The total-fare category axis uses a pseudo-log transformation for readability; the underlying values are unchanged. The hour plots show medians and interquartile ranges only for hours with at least 20 eligible trips.
 
 These are descriptive visualizations. LOESS confidence ribbons quantify smoothing uncertainty, not uncertainty about a causal effect, and sparse extremes should not be over-interpreted.
 

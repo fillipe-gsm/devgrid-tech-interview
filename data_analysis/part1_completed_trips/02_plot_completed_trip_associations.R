@@ -12,7 +12,9 @@ script_path <- normalizePath(sub("^--file=", "", script_arg))
 project_dir <- dirname(script_path)
 input_path <- file.path(project_dir, "input", "completed_trips_h3_res6.csv")
 output_dir <- file.path(project_dir, "output", "figures")
+plot_data_dir <- file.path(project_dir, "output", "plot_data")
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(plot_data_dir, recursive = TRUE, showWarnings = FALSE)
 
 completed_trips <- read_csv(
   input_path,
@@ -37,7 +39,8 @@ save_plot <- function(plot, filename, width = 11, height = 7) {
 }
 
 scatter_with_loess <- function(
-  data, predictor, response, title, x_label, y_label, log_x = FALSE
+  data, predictor, response, title, x_label, y_label, log_x = FALSE,
+  export_stem = NULL
 ) {
   plot_data <- data |>
     select(all_of(c(predictor, response))) |>
@@ -76,6 +79,35 @@ scatter_with_loess <- function(
   if (log_x) {
     plot <- plot + scale_x_log10()
   }
+
+  if (!is.null(export_stem)) {
+    # Export the exact rendered points and ggplot2 LOESS layer so the figure
+    # can be reconstructed without refitting or approximating the smoother.
+    point_data <- layer_data(plot, 1) |>
+      transmute(x, y)
+    smooth_data <- layer_data(plot, 2) |>
+      transmute(x, y, ymin, ymax) |>
+      arrange(x)
+    write_csv(
+      point_data,
+      file.path(plot_data_dir, paste0(export_stem, "_points.csv"))
+    )
+    write_csv(
+      smooth_data,
+      file.path(plot_data_dir, paste0(export_stem, "_smooth.csv"))
+    )
+    write_csv(
+      tibble(
+        predictor = predictor,
+        response = response,
+        n = nrow(plot_data),
+        spearman_rho = rho,
+        point_file = paste0(export_stem, "_points.csv"),
+        smooth_file = paste0(export_stem, "_smooth.csv")
+      ),
+      file.path(plot_data_dir, paste0(export_stem, "_metadata.csv"))
+    )
+  }
   plot
 }
 
@@ -106,7 +138,9 @@ prepare_category <- function(data, response, minimum_level_size = 20L) {
     ungroup()
 }
 
-category_boxplot <- function(data, response, title, x_label, pseudo_log = FALSE) {
+category_boxplot <- function(
+  data, response, title, x_label, pseudo_log = FALSE, export_stem = NULL
+) {
   plot_data <- prepare_category(data, response)
 
   plot <- ggplot(
@@ -137,6 +171,78 @@ category_boxplot <- function(data, response, title, x_label, pseudo_log = FALSE)
   if (pseudo_log) {
     plot <- plot + scale_x_continuous(trans = scales::pseudo_log_trans())
   }
+
+  if (!is.null(export_stem)) {
+    category_stats <- plot_data |>
+      group_by(level_with_n) |>
+      summarise(
+        n = n(),
+        ordering_median = median(response_value),
+        box_stats = list(boxplot.stats(response_value)$stats),
+        .groups = "drop"
+      ) |>
+      arrange(ordering_median) |>
+      mutate(
+        draw_position = row_number(),
+        label = str_replace_all(level_with_n, "&", "and"),
+        lower_whisker = map_dbl(box_stats, 1),
+        lower_quartile = map_dbl(box_stats, 2),
+        median = map_dbl(box_stats, 3),
+        upper_quartile = map_dbl(box_stats, 4),
+        upper_whisker = map_dbl(box_stats, 5)
+      ) |>
+      select(-box_stats, -ordering_median)
+
+    transform_values <- if (pseudo_log) {
+      scales::pseudo_log_trans()$transform
+    } else {
+      identity
+    }
+    plot_stats <- category_stats |>
+      mutate(across(
+        c(lower_whisker, lower_quartile, median, upper_quartile, upper_whisker),
+        list(plot = transform_values),
+        .names = "plot_{.col}"
+      ))
+    write_csv(
+      plot_stats,
+      file.path(plot_data_dir, paste0(export_stem, "_boxplot.csv"))
+    )
+
+    # pgfplots requires one prepared boxplot command per category. Generate
+    # those commands from the exact exported statistics; no PNG is embedded.
+    tex_lines <- plot_stats |>
+      mutate(tex = sprintf(
+        paste0(
+          "\\addplot[draw=plotblue, fill=plotlightblue, thick, ",
+          "boxplot prepared={draw position=%d, lower whisker=%.17g, ",
+          "lower quartile=%.17g, median=%.17g, upper quartile=%.17g, ",
+          "upper whisker=%.17g}] coordinates {};"
+        ),
+        draw_position,
+        plot_lower_whisker,
+        plot_lower_quartile,
+        plot_median,
+        plot_upper_quartile,
+        plot_upper_whisker
+      )) |>
+      pull(tex)
+    writeLines(
+      tex_lines,
+      file.path(plot_data_dir, paste0(export_stem, "_boxes.tex"))
+    )
+    write_csv(
+      tibble(
+        response = response,
+        n = nrow(plot_data),
+        n_groups = nrow(plot_stats),
+        x_transform = if (pseudo_log) "pseudo_log" else "linear",
+        boxplot_file = paste0(export_stem, "_boxplot.csv"),
+        boxes_file = paste0(export_stem, "_boxes.tex")
+      ),
+      file.path(plot_data_dir, paste0(export_stem, "_metadata.csv"))
+    )
+  }
   plot
 }
 
@@ -148,7 +254,8 @@ save_plot(
     "trip_price_in_pound",
     "Total fare versus passenger-trip duration",
     "Passenger-trip duration (minutes)",
-    "Trip price (£)"
+    "Trip price (£)",
+    export_stem = "total_fare_vs_passenger_duration"
   ),
   "total_fare_vs_passenger_duration.png"
 )
@@ -160,9 +267,23 @@ save_plot(
     "trip_price_in_pound",
     "Total fare versus passenger-trip distance",
     "Passenger-trip distance (miles)",
-    "Trip price (£)"
+    "Trip price (£)",
+    export_stem = "total_fare_vs_distance"
   ),
   "total_fare_vs_distance.png"
+)
+
+save_plot(
+  scatter_with_loess(
+    completed_trips,
+    "engaged_duration_min",
+    "trip_price_in_pound",
+    "Total fare versus engaged time",
+    "Engaged time (minutes)",
+    "Trip price (£)",
+    export_stem = "total_fare_vs_engaged_time"
+  ),
+  "total_fare_vs_engaged_time.png"
 )
 
 save_plot(
@@ -171,7 +292,8 @@ save_plot(
     "trip_price_in_pound",
     "Total fare by Bolt category",
     "Trip price (£; pseudo-log axis)",
-    pseudo_log = TRUE
+    pseudo_log = TRUE,
+    export_stem = "total_fare_by_category"
   ),
   "total_fare_by_category.png",
   width = 12,
@@ -186,7 +308,8 @@ save_plot(
     "fare_per_engaged_hour",
     "Fare per engaged hour versus deadhead-to-pickup time",
     "Deadhead-to-pickup time (minutes)",
-    "Fare per engaged hour (£/hour)"
+    "Fare per engaged hour (£/hour)",
+    export_stem = "engaged_hour_vs_deadhead"
   ),
   "engaged_hour_vs_deadhead.png"
 )
@@ -196,7 +319,8 @@ save_plot(
     completed_trips,
     "fare_per_engaged_hour",
     "Fare per engaged hour by Bolt category",
-    "Fare per engaged hour (£/hour)"
+    "Fare per engaged hour (£/hour)",
+    export_stem = "engaged_hour_by_category"
   ),
   "engaged_hour_by_category.png",
   width = 12,
@@ -264,7 +388,8 @@ save_plot(
     "fare_per_passenger_mile",
     "Fare per passenger mile versus trip distance",
     "Passenger-trip distance (miles)",
-    "Fare per passenger mile (£/mile)"
+    "Fare per passenger mile (£/mile)",
+    export_stem = "passenger_mile_vs_distance"
   ),
   "passenger_mile_vs_distance.png"
 )
@@ -274,7 +399,8 @@ save_plot(
     completed_trips,
     "fare_per_passenger_mile",
     "Fare per passenger mile by Bolt category",
-    "Fare per passenger mile (£/mile)"
+    "Fare per passenger mile (£/mile)",
+    export_stem = "passenger_mile_by_category"
   ),
   "passenger_mile_by_category.png",
   width = 12,
