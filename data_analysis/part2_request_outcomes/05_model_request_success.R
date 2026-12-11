@@ -548,6 +548,98 @@ ggsave(
   bg = "white"
 )
 
+# Slide-ready copies of the plotted grouped rates. Percentages and explicit
+# interval widths let pgfplots reproduce the ggplot2 points/error bars
+# without refitting or recalculating Wilson intervals in TeX.
+slide_plot_dir <- file.path(output_dir, "plot_data")
+dir.create(slide_plot_dir, recursive = TRUE, showWarnings = FALSE)
+
+write_slide_rates <- function(data, filename) {
+  write_csv(
+    data,
+    file.path(slide_plot_dir, filename)
+  )
+}
+
+slide_distance_rates <- distance_rates |>
+  arrange(group_value) |>
+  mutate(
+    pos = row_number(),
+    label = gsub("–", "-", group_value),
+    label_n = paste0(label, " (n=", n, ")"),
+    rate_pct = 100 * success_rate,
+    low_pct = 100 * success_rate_ci_low,
+    high_pct = 100 * success_rate_ci_high,
+    err_minus = rate_pct - low_pct,
+    err_plus = high_pct - rate_pct,
+    point_label = paste0("n=", n)
+  ) |>
+  select(
+    pos,
+    label,
+    label_n,
+    point_label,
+    rate_pct,
+    low_pct,
+    high_pct,
+    err_minus,
+    err_plus,
+    n,
+    successes,
+    failures
+  )
+write_slide_rates(slide_distance_rates, "request_success_by_street_distance_points.csv")
+
+slide_category_rates <- category_rates |>
+  arrange(success_rate, group_value) |>
+  mutate(
+    pos = row_number(),
+    label = group_value,
+    label_n = paste0(label, " (n=", n, ")"),
+    label_tex = gsub("&", "\\&", label_n, fixed = TRUE),
+    rate_pct = 100 * success_rate,
+    low_pct = 100 * success_rate_ci_low,
+    high_pct = 100 * success_rate_ci_high,
+    err_minus = rate_pct - low_pct,
+    err_plus = high_pct - rate_pct
+  ) |>
+  select(
+    pos,
+    label,
+    label_n,
+    label_tex,
+    rate_pct,
+    low_pct,
+    high_pct,
+    err_minus,
+    err_plus,
+    n,
+    successes,
+    failures
+  )
+write_slide_rates(slide_category_rates, "request_success_by_category_points.csv")
+
+slide_hour_rates <- hour_rates |>
+  mutate(
+    rate_pct = 100 * success_rate,
+    low_pct = 100 * success_rate_ci_low,
+    high_pct = 100 * success_rate_ci_high,
+    err_minus = rate_pct - low_pct,
+    err_plus = high_pct - rate_pct
+  ) |>
+  select(
+    hour,
+    rate_pct,
+    low_pct,
+    high_pct,
+    err_minus,
+    err_plus,
+    n,
+    successes,
+    failures
+  )
+write_slide_rates(slide_hour_rates, "request_success_by_trip_hour_points.csv")
+
 calibration_plot <- ggplot(
   calibration,
   aes(mean_predicted_probability, observed_success_rate)

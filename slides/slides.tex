@@ -55,6 +55,32 @@
         ymax=12.6,
         boxplot/box extend=0.65,
         clip=true
+    },
+    success rate plot/.style={
+        width=0.94\linewidth,
+        height=0.62\textheight,
+        grid=major,
+        major grid style={draw=black!12},
+        axis line style={draw=none},
+        tick style={draw=none},
+        tick label style={font=\scriptsize, text=black!65},
+        label style={font=\small},
+        clip=false
+    },
+    success category plot/.style={
+        success rate plot,
+        width=0.60\linewidth,
+        height=0.70\textheight,
+        ytick={1,...,16},
+        ymin=0.4,
+        ymax=16.6,
+        xmin=0,
+        xmax=76,
+        xtick={0,20,40,60},
+        xticklabels={0\%,20\%,40\%,60\%},
+        y tick label style={
+            font=\tiny, text=black!75, align=right, text width=2.35in
+        }
     }
 }
 
@@ -93,6 +119,99 @@
                 #3
             ]
             \input{figures_data/part1_correlation/#1_boxes.tex}
+        \end{axis}
+    \end{tikzpicture}%
+}
+
+% Reconstruct Part 2 grouped success-rate plots from exported Wilson intervals.
+\newcommand{\successcategoryplot}[1]{%
+    \begin{tikzpicture}
+        \begin{axis}[
+            success category plot,
+            xlabel={Observed success rate},
+            yticklabels from table=
+            {figures_data/part2_success/#1_points.csv}{label_tex}
+        ]
+            \addplot[
+                only marks, mark=*, mark size=2pt, plotblue,
+                mark options={fill=plotblue, draw=plotblue},
+                error bars/.cd,
+                x dir=both, x explicit,
+                error bar style={draw=plotblue, line width=0.7pt},
+                error mark options={draw=plotblue, line width=0.7pt}
+            ] table[
+                col sep=comma, x=rate_pct, y=pos,
+                x error minus=err_minus, x error plus=err_plus
+            ] {figures_data/part2_success/#1_points.csv};
+        \end{axis}
+    \end{tikzpicture}%
+}
+
+\newcommand{\successdistanceplot}[1]{%
+    \begin{tikzpicture}
+        \begin{axis}[
+            success rate plot,
+            symbolic x coords={0-1,1-2,2-5,5-10,10-20,>20},
+            xtick=data,
+            ymin=0, ymax=45,
+            ytick={0,10,20,30,40},
+            yticklabels={0\%,10\%,20\%,30\%,40\%},
+            xlabel={Street-distance band (miles)},
+            ylabel={Observed success rate}
+        ]
+            \addplot[plotblue, thick, mark=none] table[
+                col sep=comma, x=label, y=rate_pct
+            ] {figures_data/part2_success/#1_points.csv};
+            \addplot[
+                only marks, mark=*, mark size=2pt, plotblue,
+                mark options={fill=plotblue, draw=plotblue},
+                error bars/.cd,
+                y dir=both, y explicit,
+                error bar style={draw=plotblue, line width=0.7pt},
+                error mark options={draw=plotblue, line width=0.7pt}
+            ] table[
+                col sep=comma, x=label, y=rate_pct,
+                y error minus=err_minus, y error plus=err_plus
+            ] {figures_data/part2_success/#1_points.csv};
+            \addplot[
+                only marks, mark=none,
+                nodes near coords, point meta=explicit symbolic,
+                every node near coord/.append style={
+                    font=\scriptsize, text=black!80, anchor=south, yshift=3pt
+                }
+            ] table[
+                col sep=comma, x=label, y=rate_pct, meta=point_label
+            ] {figures_data/part2_success/#1_points.csv};
+        \end{axis}
+    \end{tikzpicture}%
+}
+
+\newcommand{\successhourplot}[1]{%
+    \begin{tikzpicture}
+        \begin{axis}[
+            success rate plot,
+            xmin=-0.4, xmax=23.4,
+            ymin=0, ymax=85,
+            xtick={0,2,4,6,8,10,12,14,16,18,20,22},
+            ytick={0,20,40,60,80},
+            yticklabels={0\%,20\%,40\%,60\%,80\%},
+            xlabel={Booking hour},
+            ylabel={Observed success rate}
+        ]
+            \addplot[plotblue, thick, mark=none] table[
+                col sep=comma, x=hour, y=rate_pct
+            ] {figures_data/part2_success/#1_points.csv};
+            \addplot[
+                only marks, mark=*, mark size=1.7pt, plotblue,
+                mark options={fill=plotblue, draw=plotblue},
+                error bars/.cd,
+                y dir=both, y explicit,
+                error bar style={draw=plotblue, line width=0.6pt},
+                error mark options={draw=plotblue, line width=0.6pt}
+            ] table[
+                col sep=comma, x=hour, y=rate_pct,
+                y error minus=err_minus, y error plus=err_plus
+            ] {figures_data/part2_success/#1_points.csv};
         \end{axis}
     \end{tikzpicture}%
 }
@@ -822,7 +941,8 @@
             \vspace{0.1cm}
         \item All trip distances are replaced with OSRM street distances
             \vspace{0.1cm}
-        \item Response variable is set to be \codefield{status}, in which we mainly compare \codefield{Finished} with the rest.
+        \item Response variable is set to be \codefield{status}, in which we mainly compare
+            \codefield{Finished} with the rest.
     \end{itemize}
 
 \end{frame}
@@ -846,6 +966,8 @@
 
     References: Bolt [Greater London], hour 13, Monday, unscheduled, in-app.
     Driver intercepts control repeated driver behaviour.
+
+    \pause
 
     \begin{table}
         \centering
@@ -911,10 +1033,10 @@
 
     \vspace{0.35cm}
     \footnotesize
-    Nonresponse and rejection together account for 85.5\% of all 3{,}968
-    failures. Among the 574 post-acceptance failures, \textbf{76.8\% are
-    rider cancellations}, 19.9\% are driver cancellations, and 3.3\% are
-    rider no-shows.
+    Nonresponse and rejection together account for 85.5\% of all 3{,}968 failures.
+    \\
+    Among the 574 post-acceptance failures, \textbf{76.8\% are rider cancellations}, 19.9\% are driver
+    cancellations, and 3.3\% are rider no-shows.
 \end{frame}
 
 \begin{frame}{Conditional model comparison}
@@ -959,6 +1081,42 @@
         \item \textbf{Street distance:} no clear adjusted association
             overall or at any stage.
     \end{itemize}
+\end{frame}
+
+\begin{frame}{Request success by category}
+    \begin{figure}
+        \centering
+        \successcategoryplot{request_success_by_category}
+        \caption{Observed Finished rates for categories with at least 20
+            requests ($n$ shown); bars are 95\% Wilson intervals.
+            Unadjusted associations; category combines product and geography.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Request success by street distance}
+    \begin{figure}
+        \centering
+        \successdistanceplot{request_success_by_street_distance}
+        \caption{Finished versus any other status by OSRM street-distance
+            band; bars are 95\% Wilson intervals. Descriptive, unadjusted
+            association.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Request success by booking hour}
+    \begin{figure}
+        \centering
+        \successhourplot{request_success_by_trip_hour}
+        \caption{Finished versus any other status by booking hour; bars are
+            95\% Wilson intervals. Unadjusted associations; some
+            early-morning hours contain few requests.}
+    \end{figure}
+\end{frame}
+
+\section{Extra: Simulation with Simpy}
+
+\begin{frame}{Simulation workflow}
+
 \end{frame}
 
 \end{document}

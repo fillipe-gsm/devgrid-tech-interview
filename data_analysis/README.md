@@ -258,6 +258,9 @@ All results are observational associations. Overall success also combines nonres
 - `output/figures/request_success_by_street_distance.png`
 - `output/figures/request_success_by_category.png`
 - `output/figures/request_success_by_trip_hour.png`
+- `output/plot_data/request_success_by_street_distance_points.csv`
+- `output/plot_data/request_success_by_category_points.csv`
+- `output/plot_data/request_success_by_trip_hour_points.csv`
 - `output/figures/request_success_logistic_calibration.png`
 - `output/figures/request_success_distance_partial_curves.png`
 
