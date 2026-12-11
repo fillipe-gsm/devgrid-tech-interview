@@ -44,6 +44,40 @@ def sha256(path: str | Path) -> str:
     return digest.hexdigest()
 
 
+SLIDE_PLOT_METRICS = {
+    "total_fare_gbp": "total_fare",
+    "revenue_per_engaged_hour_gbp": "fare_per_engaged_hour",
+    "completion_rate": "request_completion_rate",
+}
+
+
+def write_slide_plot_data(summary: pd.DataFrame, output_dir: Path) -> None:
+    """Write wide scenario-mean CSVs for native pgfplots slide figures."""
+    plot_dir = Path(output_dir) / "plot_data"
+    plot_dir.mkdir(parents=True, exist_ok=True)
+    means = summary.loc[summary["statistic"] == "mean"]
+    for metric, stem in SLIDE_PLOT_METRICS.items():
+        for policy in ["random", "nearest_first"]:
+            subset = means.loc[means["dispatch_policy"] == policy]
+            wide = (
+                subset.pivot(
+                    index="fleet_size",
+                    columns="max_order_attempts",
+                    values=metric,
+                )
+                .reset_index()
+                .rename(
+                    columns={
+                        1: "attempts_1",
+                        3: "attempts_3",
+                        5: "attempts_5",
+                    }
+                )
+                .sort_values("fleet_size")
+            )
+            wide.to_csv(plot_dir / f"{stem}_{policy}.csv", index=False)
+
+
 def plot_scenarios(runs: pd.DataFrame, output_dir: Path) -> None:
     grouped = runs.groupby(
         ["dispatch_policy", "fleet_size", "max_order_attempts"], as_index=False
@@ -220,6 +254,7 @@ def main() -> None:
         .reset_index()
     )
     summary.to_csv(output_dir / "simulation_scenario_summary.csv", index=False)
+    write_slide_plot_data(summary, output_dir)
     if detail_frames:
         pd.concat(detail_frames, ignore_index=True).to_csv(
             output_dir / "simulation_request_outcomes.csv", index=False

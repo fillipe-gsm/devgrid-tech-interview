@@ -12,6 +12,8 @@
 \pgfplotstableset{col sep=comma}
 \usepgfplotslibrary{fillbetween}
 \usepgfplotslibrary{statistics}
+\usepgfplotslibrary{groupplots}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric}
 
 % Dataset fields can be written without escaping underscores.
 \newcommand{\codefield}[1]{\texttt{\detokenize{#1}}}
@@ -25,6 +27,9 @@
 \definecolor{plotred}{HTML}{B2182B}
 \definecolor{plotorange}{HTML}{EF8A62}
 \definecolor{plotlightblue}{HTML}{91BFDB}
+\definecolor{simblue}{HTML}{1F77B4}
+\definecolor{simorange}{HTML}{FF7F0E}
+\definecolor{simgreen}{HTML}{2CA02C}
 
 \pgfplotsset{
     correlation plot/.style={
@@ -81,6 +86,27 @@
         y tick label style={
             font=\tiny, text=black!75, align=right, text width=2.35in
         }
+    },
+    simulation plot/.style={
+        width=0.455\textwidth,
+        height=0.515\textheight,
+        grid=major,
+        major grid style={draw=black!12},
+        axis line style={draw=black!35},
+        tick style={draw=black!35},
+        tick label style={font=\scriptsize, text=black!65},
+        label style={font=\small},
+        title style={font=\small},
+        xtick={20,30,42,60},
+        xmin=18,
+        xmax=62,
+        xlabel={Active driver--vehicle units},
+        legend style={
+            font=\scriptsize, draw=black!20, fill=white,
+            fill opacity=0.9, text opacity=1
+        },
+        scaled y ticks=false,
+        clip=false
     }
 }
 
@@ -127,11 +153,11 @@
 \newcommand{\successcategoryplot}[1]{%
     \begin{tikzpicture}
         \begin{axis}[
-            success category plot,
-            xlabel={Observed success rate},
-            yticklabels from table=
-            {figures_data/part2_success/#1_points.csv}{label_tex}
-        ]
+                success category plot,
+                xlabel={Observed success rate},
+                yticklabels from table=
+                {figures_data/part2_success/#1_points.csv}{label_tex}
+            ]
             \addplot[
                 only marks, mark=*, mark size=2pt, plotblue,
                 mark options={fill=plotblue, draw=plotblue},
@@ -150,15 +176,15 @@
 \newcommand{\successdistanceplot}[1]{%
     \begin{tikzpicture}
         \begin{axis}[
-            success rate plot,
-            symbolic x coords={0-1,1-2,2-5,5-10,10-20,>20},
-            xtick=data,
-            ymin=0, ymax=45,
-            ytick={0,10,20,30,40},
-            yticklabels={0\%,10\%,20\%,30\%,40\%},
-            xlabel={Street-distance band (miles)},
-            ylabel={Observed success rate}
-        ]
+                success rate plot,
+                symbolic x coords={0-1,1-2,2-5,5-10,10-20,>20},
+                xtick=data,
+                ymin=0, ymax=45,
+                ytick={0,10,20,30,40},
+                yticklabels={0\%,10\%,20\%,30\%,40\%},
+                xlabel={Street-distance band (miles)},
+                ylabel={Observed success rate}
+            ]
             \addplot[plotblue, thick, mark=none] table[
                 col sep=comma, x=label, y=rate_pct
             ] {figures_data/part2_success/#1_points.csv};
@@ -189,15 +215,15 @@
 \newcommand{\successhourplot}[1]{%
     \begin{tikzpicture}
         \begin{axis}[
-            success rate plot,
-            xmin=-0.4, xmax=23.4,
-            ymin=0, ymax=85,
-            xtick={0,2,4,6,8,10,12,14,16,18,20,22},
-            ytick={0,20,40,60,80},
-            yticklabels={0\%,20\%,40\%,60\%,80\%},
-            xlabel={Booking hour},
-            ylabel={Observed success rate}
-        ]
+                success rate plot,
+                xmin=-0.4, xmax=23.4,
+                ymin=0, ymax=85,
+                xtick={0,2,4,6,8,10,12,14,16,18,20,22},
+                ytick={0,20,40,60,80},
+                yticklabels={0\%,20\%,40\%,60\%,80\%},
+                xlabel={Booking hour},
+                ylabel={Observed success rate}
+            ]
             \addplot[plotblue, thick, mark=none] table[
                 col sep=comma, x=hour, y=rate_pct
             ] {figures_data/part2_success/#1_points.csv};
@@ -213,6 +239,61 @@
                 y error minus=err_minus, y error plus=err_plus
             ] {figures_data/part2_success/#1_points.csv};
         \end{axis}
+    \end{tikzpicture}%
+}
+
+% Reconstruct a two-policy simulation scenario-means figure from exported CSVs.
+% Arguments: data stem, ylabel, ymin, ymax, ytick list, ytick precision.
+\newcommand{\simulationplot}[6]{%
+    \begin{tikzpicture}
+        \begin{groupplot}[
+            group style={
+                group size=2 by 1,
+                horizontal sep=0.6cm,
+                y descriptions at=edge left
+            },
+            simulation plot,
+            ylabel={#2},
+            ymin=#3, ymax=#4, ytick={#5},
+            yticklabel style={
+                /pgf/number format/fixed,
+                /pgf/number format/precision=#6,
+                /pgf/number format/fixed zerofill=false
+            }
+        ]
+            \nextgroupplot[
+                title={random},
+                legend style={
+                    at={(1.59,-0.44)}, anchor=center,
+                    legend columns=3, draw=none, fill=none
+                },
+                legend entries={
+                    {max attempts $=1$},
+                    {max attempts $=3$},
+                    {max attempts $=5$}
+                }
+            ]
+            \addplot[simblue, thick, mark=*, mark options={fill=simblue, draw=simblue}]
+            table[col sep=comma, x=fleet_size, y=attempts_1]
+            {figures_data/simulation_results/#1_random.csv};
+            \addplot[simorange, thick, mark=*, mark options={fill=simorange, draw=simorange}]
+            table[col sep=comma, x=fleet_size, y=attempts_3]
+            {figures_data/simulation_results/#1_random.csv};
+            \addplot[simgreen, thick, mark=*, mark options={fill=simgreen, draw=simgreen}]
+            table[col sep=comma, x=fleet_size, y=attempts_5]
+            {figures_data/simulation_results/#1_random.csv};
+
+            \nextgroupplot[title={nearest\_first}, yticklabels={}]
+            \addplot[simblue, thick, mark=*, mark options={fill=simblue, draw=simblue}]
+            table[col sep=comma, x=fleet_size, y=attempts_1]
+            {figures_data/simulation_results/#1_nearest_first.csv};
+            \addplot[simorange, thick, mark=*, mark options={fill=simorange, draw=simorange}]
+            table[col sep=comma, x=fleet_size, y=attempts_3]
+            {figures_data/simulation_results/#1_nearest_first.csv};
+            \addplot[simgreen, thick, mark=*, mark options={fill=simgreen, draw=simgreen}]
+            table[col sep=comma, x=fleet_size, y=attempts_5]
+            {figures_data/simulation_results/#1_nearest_first.csv};
+        \end{groupplot}
     \end{tikzpicture}%
 }
 
@@ -1073,9 +1154,8 @@
         \item \textbf{Booking day:} associated with response and acceptance,
             but not clearly with post-acceptance completion. Friday and
             Saturday are positive relative to Monday in the overall model.
-        \item \textbf{Coordinates:} simple pickup/dropoff trends show
-            stage-specific associations, but they are not a complete spatial
-            specification.
+            % \item \textbf{Coordinates:} simple pickup/dropoff trends show stage-specific associations, but
+            % they are not a complete spatial specification.
         \item \textbf{Scheduled status and payment type:} no clear adjusted
             associations.
         \item \textbf{Street distance:} no clear adjusted association
@@ -1089,7 +1169,7 @@
         \successcategoryplot{request_success_by_category}
         \caption{Observed Finished rates for categories with at least 20
             requests ($n$ shown); bars are 95\% Wilson intervals.
-            Unadjusted associations; category combines product and geography.}
+        Unadjusted associations; category combines product and geography.}
     \end{figure}
 \end{frame}
 
@@ -1099,7 +1179,7 @@
         \successdistanceplot{request_success_by_street_distance}
         \caption{Finished versus any other status by OSRM street-distance
             band; bars are 95\% Wilson intervals. Descriptive, unadjusted
-            association.}
+        association.}
     \end{figure}
 \end{frame}
 
@@ -1109,13 +1189,284 @@
         \successhourplot{request_success_by_trip_hour}
         \caption{Finished versus any other status by booking hour; bars are
             95\% Wilson intervals. Unadjusted associations; some
-            early-morning hours contain few requests.}
+        early-morning hours contain few requests.}
     \end{figure}
 \end{frame}
 
 \section{Extra: Simulation with Simpy}
 
+\begin{frame}{Motivation}
+    \begin{itemize}
+        \item We lack control over most trip rejections
+            \begin{itemize}
+                \item A big number of trips are not finished because of driver rejection or lack of responses
+                    (85.5\% of the failures)
+                \item Among the trips accepted by the driver, 76.8\% do not finish due to rider cancellation
+                \item How would the trip acceptance ratio behave if we added a \emph{retry mechanism}?
+            \end{itemize}
+
+            \vspace{0.2cm}
+            \pause
+
+        \item Fleet size came basically fixed (42 drivers and 41 vehicles). How do the metrics behave when this is varied?
+            \vspace{0.2cm}
+            \pause
+
+        \item The policy to select a driver/vehicle to a trip is not provided. How does it affect the results?
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Simulation proposal}
+    \begin{itemize}
+        \item Create a Python project using \codefield{simpy} as simulation tool
+            \vspace{0.2cm}
+            \pause
+        \item Implement a retry mechanism such that a trip rejected by a driver can be attempted by another
+            \begin{itemize}
+                \item Retries are limited in number and in time
+            \end{itemize}
+            \vspace{0.2cm}
+            \pause
+        \item Vary the number of drivers/vehicles (collectively referred to \emph{fleet size})
+            \vspace{0.2cm}
+            \pause
+        \item Test two dispatch policies:
+            \begin{description}
+                \item[Random:] propose an incoming trip request to \emph{available} vehicles at random
+                \item[Nearest:] sort \emph{available} vehicles by distance to the pickup point and propose the request for them in this order
+            \end{description}
+    \end{itemize}
+
+\end{frame}
+
 \begin{frame}{Simulation workflow}
+    \centering
+    \resizebox{0.94\textwidth}{!}{%
+        \begin{tikzpicture}[
+                font=\small,
+                simsetup/.style={
+                    draw=plotblue, fill=plotblue!6, rounded corners=2pt,
+                    align=center, inner sep=4pt
+                },
+                simprocess/.style={
+                    draw=plotblue, fill=white, rounded corners=2pt,
+                    align=center, inner sep=4pt
+                },
+                simdecision/.style={
+                    diamond, aspect=1.55, draw=plotred, fill=plotred!6,
+                    align=center, inner sep=1pt, font=\small
+                },
+                simarrow/.style={-Latex, thick, draw=plotblue},
+                simretry/.style={-Latex, thick, draw=plotorange!75!black, dashed},
+                simlabel/.style={font=\scriptsize, inner sep=1pt, fill=background}
+            ]
+            % Setup
+            \node[simsetup, text width=6cm] (setup) at (-4.42, 3.28) {
+                \textbf{Setup once per run}\\
+                5{,}576 observed requests $\cdot$ fleet state \& initial positions\\
+                OSRM routes $\cdot$ no-deadhead fare model
+            };
+            \node[simsetup, text width=5.1cm] (scenarios) at (4.42, 3.5) {
+                \textbf{Scenario settings}\\
+                fleet size $\times$ max attempts $\times$ dispatch policy $\times$ seed\\
+                same demand stream in every run
+            };
+
+            % Main attempt path
+            \node[simprocess, text width=1.60cm] (arrival) at (-7.40, 1.09) {
+                \textbf{Request arrives}\\dispatch time
+            };
+            \node[simprocess, text width=1.95cm] (select) at (-4.42, 1.09) {
+                \textbf{Select free unit}\\dispatch policy
+            };
+            \node[simdecision, text width=1.45cm, minimum width=2.30cm, minimum height=1.25cm]
+            (attempt) at (-0.96, 1.09) {Attempts left \& not stale?};
+            \node[simprocess, text width=1.40cm] (offer) at (2.19, 1.09) {
+                \textbf{Offer to unit}
+            };
+            \node[simdecision, text width=1.75cm, minimum width=2.35cm, minimum height=1.25cm]
+            (responds) at (4.92, 1.09) {Responds?};
+            \node[simdecision, text width=1.45cm, minimum width=2.30cm, minimum height=1.25cm]
+            (accepts) at (7.99, 1.09) {Accepts?};
+
+            % Successful-trip path
+            \node[simdecision, text width=1.70cm, minimum width=2.45cm, minimum height=1.25cm]
+            (completes) at (7.99, -1.55) {Completes trip?};
+            \node[simprocess, text width=2.15cm] (deadhead) at (4.92, -1.55) {
+                \textbf{OSRM deadhead}\\unit $\rightarrow$ pickup
+            };
+            \node[simprocess, text width=2.05cm] (passenger) at (2.19, -1.55) {
+                \textbf{Pickup + trip}\\wait $\cdot$ OSRM to dropoff
+            };
+            \node[simprocess, text width=2.05cm] (farefree) at (-0.96, -1.55) {
+                \textbf{Predict fare}\\unit free at dropoff
+            };
+
+            % Terminal recording and aggregation
+            \node[simsetup, text width=\linewidth] (record) at (-0.00, -4) {
+                \textbf{Record \& aggregate}\\
+                Finished / post-acceptance failure / unmet / stale\\
+                completion $\cdot$ fare $\cdot$ deadhead $\cdot$ utilization $\cdot$ efficiency
+            };
+
+            % Setup arrows
+            \draw[simarrow] (setup.south) -- (select.north);
+            \draw[simarrow] (scenarios.west) -- (attempt.north |- scenarios.west) -- (attempt.north);
+
+            % Main yes path
+            \draw[simarrow] (arrival) -- (select);
+            \draw[simarrow] (select) -- (attempt);
+            \draw[simarrow] (attempt) -- node[above, simlabel] {Yes} (offer);
+            \draw[simarrow] (offer) -- (responds);
+            \draw[simarrow] (responds) -- node[above, simlabel] {Yes} (accepts);
+            \draw[simarrow] (accepts) -- node[right, simlabel] {Yes} (completes);
+            \draw[simarrow] (completes) -- node[above, simlabel] {Yes} (deadhead);
+            \draw[simarrow] (deadhead) -- (passenger);
+            \draw[simarrow] (passenger) -- (farefree);
+            \draw[simarrow] (farefree.south) -- (farefree.south |- record.north);
+
+            % Retry paths after nonresponse or rejection
+            \draw[simretry] (responds.south) -- (4.92, -0.25)
+            -- node[pos=0.38, above, simlabel] {No: release \& retry} (-4.42, -0.25)
+            -- (select.south);
+            \draw[simretry] (accepts.east) -- ++(0.25,0) -- (9.45, -0.58)
+            -- (-4.42, -0.58) -- (select.south);
+
+            % Terminal branches to recording
+            \draw[simarrow] (attempt.south) -- (-0.96, 0.14) -- (-6.30, 0.14)
+            -- ([xshift=-6.30cm]record.north);
+            \draw[simarrow] (completes.south) -- (completes.south |- 0,-2.7)
+            -- (-0.96, -2.7) -- (farefree.south |- record.north);
+        \end{tikzpicture}%
+    }
+\end{frame}
+
+\begin{frame}{Assumptions}
+    \begin{itemize}
+        \item Trip distances and duration are computed by OSRM
+            \vspace{0.1cm}
+            \pause
+        \item Traffic is ignored as we lack this information
+            \vspace{0.1cm}
+            \pause
+        \item Drivers are tied to a vehicle, so both entities are considered the same as \emph{fleet}
+            \begin{itemize}
+                \item Simplification to prevent complications with driver assignment
+            \end{itemize}
+            \vspace{0.1cm}
+            \pause
+        \item Vehicles start at random positions among all existing coordinates of the raw dataset
+            \begin{itemize}
+                \item A vehicle assigned to a trip must perform a \emph{deadhead} from its current location to the pickup point
+                \item After a successful trip, the vehicle's location is updated to be the drop-off point
+            \end{itemize}
+            \vspace{0.1cm}
+            \pause
+        \item Trip revenue is estimated via the linear regression in Experiment 1, but excluding the deadhead time to prevent biases
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Experimental setup}
+
+    \begin{itemize}
+        \item Independent variables:
+            \begin{itemize}
+                \item Fleet size: 20, 30, 42 and 60
+                \item Max dispatch retries: 1, 3 and 5
+                \item Dispatch policies: \codefield{random}, \codefield{nearest}
+                \item Number of seeds: 5
+            \end{itemize}
+            \vspace{0.25cm}
+            \pause
+        \item Response variables:
+            \begin{itemize}
+                \item Total revenue
+                \item Fare per engaged hour
+                \item Number of completed request
+            \end{itemize}
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Results: Total fare}
+    \begin{figure}
+        \centering
+        \simulationplot{total_fare}
+            {Total simulated fare (\pounds)}
+            {19000}{52500}
+            {20000,25000,30000,35000,40000,45000,50000}{0}
+        \caption{Scenario means over five seeds. Total fare rises with fleet
+            size and retries, with only small differences between policies.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Results: Fare per engaged hour}
+    \begin{figure}
+        \centering
+        \simulationplot{fare_per_engaged_hour}
+            {Total fare per engaged hour (\pounds)}
+            {15.5}{25}
+            {16,18,20,22,24}{0}
+        \caption{Scenario means over five seeds. Nearest-first improves
+            engaged-hour fare, while the random-dispatch lines remain almost
+            flat.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Results: Request completion rate}
+    \begin{figure}
+        \centering
+        \simulationplot{request_completion_rate}
+            {Completed requests / all requests}
+            {0.25}{0.68}
+            {0.25,0.30,0.35,0.40,0.45,0.50,0.55,0.60,0.65}{2}
+        \caption{Scenario means over five seeds. Completion rises strongly
+            with fleet size and retry allowance; dispatch policy has only a
+            small effect.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Analysis}
+    \small
+    \begin{itemize}
+        \item Total fare shows no significant change depending on the policy
+            \vspace{0.25cm}
+            \pause
+        \item \codefield{nearest} strategy significantly reduces deadhead time and improves fare per engaged hour (hence, efficiency)
+
+            \begin{table}
+                \centering
+                \caption{42 units, 3 attempts: random vs. nearest-first
+                    (scenario means).}
+                \scriptsize
+                \begin{tabular}{@{}lrr@{}}
+                    \toprule
+                    Metric & Random & Nearest-first \\
+                    \midrule
+                    Fare per engaged hour & \pounds 16.38 & \textbf{\pounds 20.61} \\
+                    Fare per passenger + deadhead mile & \pounds 0.734 & \textbf{\pounds 0.943} \\
+                    Passenger time / engaged time & 37.0\% & \textbf{46.5\%} \\
+                    \bottomrule
+                \end{tabular}
+            \end{table}
+
+            \vspace{0.2cm}
+            \pause
+        \item For the same fleet size and dispatch policy, a retry strategy significantly increases total fare, fare per engaged hour (in case of \codefield{nearest}) and request completion
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Limitations}
+    \begin{itemize}
+        \item The lack of fleet costs prevent a parameter optimization, as more vehicles were always meaning larger fare
+            \vspace{0.25cm}
+        \item Lack of traffic may miss effects on responses with time of the day
+            \vspace{0.25cm}
+        \item Fleet assignment is simplistic; a more realistic model may require vehicle movements to depots, driver exchanges etc.
+    \end{itemize}
 
 \end{frame}
 

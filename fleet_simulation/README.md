@@ -120,6 +120,7 @@ uv run --project fleet_simulation python fleet_simulation/run_scenarios.py \
 
 - `output/simulation_run_metrics.csv`: one row per run with terminal counts, revenue, time, utilization, routing, and service metrics.
 - `output/simulation_scenario_summary.csv`: mean, standard deviation, 5th, and 95th percentile across replications.
+- `output/plot_data/{total_fare,fare_per_engaged_hour,request_completion_rate}_{random,nearest_first}.csv`: wide scenario-mean series (fleet size × attempts 1/3/5) for native pgfplots slide figures.
 - `output/simulation_run_metadata.json`: arguments, behavioural assumptions, versions, and input hashes.
 - `output/simulation_policy_comparisons.csv`: random-minus-nearest total fare for matched fleet, attempt limit, and seed.
 - `output/simulation_policy_comparison_summary.csv`: paired mean differences and random-higher shares by scenario.
