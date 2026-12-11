@@ -240,7 +240,7 @@ A separate Part 1 total-fare model without deadhead supplies passenger-fare pred
 Baseline simulation patterns include:
 
 - Nearest-first substantially reduces deadhead and increases fare per engaged hour, but has little effect on completion or revenue per fleet-online hour.
-- Paired comparisons do not show a consistent random-dispatch total-fare advantage: random was higher in 21/60 pairs and averaged £249 less than nearest-first.
+- Paired comparisons do not show a consistent random-dispatch total-fare advantage: random was higher in 21/60 pairs and averaged £249 less than nearest-first. After BH adjustment, total-fare and online-hour differences are not significant in any of the 12 cells, while engaged-hour revenue, fare per passenger + deadhead mile, and passenger-time share of engaged time all favor nearest-first in 12/12 cells.
 - Additional attempts increase completion and total fare by construction, but can increase waiting and staleness.
 - Larger fleets reduce staleness when retries are allowed, but fixed demand dilutes revenue per fleet-online hour.
 

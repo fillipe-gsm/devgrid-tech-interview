@@ -297,6 +297,8 @@ class FleetSimulation:
         total_fare = finished["fare_gbp"].sum()
         engaged_min = finished["engaged_min"].sum()
         passenger_miles = finished["passenger_miles"].sum()
+        passenger_min = finished["passenger_min"].sum()
+        total_traveled_miles = passenger_miles + finished["deadhead_miles"].sum()
         online_hours = self.config.fleet_size * horizon_min / 60
         metrics = {
             "requests": len(details),
@@ -322,7 +324,15 @@ class FleetSimulation:
             "revenue_per_passenger_mile_gbp": (
                 total_fare / passenger_miles if passenger_miles > 0 else np.nan
             ),
+            "revenue_per_total_traveled_mile_gbp": (
+                total_fare / total_traveled_miles if total_traveled_miles > 0 else np.nan
+            ),
+            "passenger_time_share_of_engaged_time": (
+                passenger_min / engaged_min if engaged_min > 0 else np.nan
+            ),
             "total_engaged_hours": engaged_min / 60,
+            "total_passenger_hours": passenger_min / 60,
+            "total_traveled_miles": total_traveled_miles,
             "total_passenger_miles": passenger_miles,
             "mean_deadhead_min": finished["deadhead_min"].mean(),
             "total_deadhead_miles": finished["deadhead_miles"].sum(),

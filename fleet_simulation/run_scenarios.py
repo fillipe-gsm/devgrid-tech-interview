@@ -24,6 +24,8 @@ METRICS = [
     "revenue_per_fleet_online_hour_gbp",
     "revenue_per_engaged_hour_gbp",
     "revenue_per_passenger_mile_gbp",
+    "revenue_per_total_traveled_mile_gbp",
+    "passenger_time_share_of_engaged_time",
     "total_fare_gbp",
     "attempts_per_request",
     "mean_deadhead_min",

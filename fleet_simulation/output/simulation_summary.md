@@ -24,6 +24,37 @@ Random was higher on average at 20 units/one attempt, 60 units/one attempt, and 
 
 The new figure is `output/total_fare.png`. Paired details are in `output/simulation_policy_comparisons.csv` and `output/simulation_policy_comparison_summary.csv`.
 
+## Paired statistical tests
+
+Paired t-tests compare random minus nearest-first within matched fleet, attempt limit, and seed. BH adjustment is applied separately across the 12 cells for each response:
+
+| Response | BH-significant Monte Carlo differences |
+|---|---:|
+| Fare per engaged hour | **12/12, all favoring nearest-first** |
+| Fare per passenger + deadhead mile | **12/12, all favoring nearest-first** |
+| Passenger-time share of engaged time | **12/12, all favoring nearest-first** |
+| Total fare | 0/12 |
+| Total fare per active vehicle | 0/12 |
+| Fare per fleet-online hour | 0/12 |
+
+Thus, the simulation shows no clear strategy difference in total fare or online-hour revenue after multiplicity adjustment, but consistent time-efficiency, distance-efficiency, and passenger-time-share differences. Five pairs per cell provide limited power and unreliable normality checks. Non-significance is not evidence of equivalence; an equivalence claim needs a pre-specified practical margin. These are Monte Carlo comparisons under fixed assumptions, not real-world operational inference.
+
+See `output/simulation_strategy_statistical_tests.md` and the accompanying CSV for estimates, confidence intervals, effect sizes, and p-values.
+
+## Fleet size and diminishing returns
+
+`output/total_fare_per_vehicle.png` divides total fare by active fleet size. It declines throughout the tested range. `output/marginal_fare_per_additional_vehicle.png` directly shows the slope between adjacent fleet sizes and confirms diminishing marginal fare gains.
+
+For nearest-first with five attempts, mean marginal fare per additional vehicle falls approximately from:
+
+- **£1,038 per vehicle** when expanding from 20 to 30;
+- **£685 per vehicle** when expanding from 30 to 42;
+- **£238 per vehicle** when expanding from 42 to 60.
+
+These are total amounts over the roughly six-day simulation horizon, not hourly rates.
+
+There is no revenue-only interior optimum in this grid: total fare still increases through 60 vehicles for three/five attempts, whereas average fare per vehicle is highest at the smallest fleet. A profit optimum requires driver/vehicle costs over the same horizon. Conceptually, expansion is worthwhile while marginal fare per added vehicle exceeds its corresponding cost, subject to service constraints. Smaller fleets could be added as scenarios to locate a steeper capacity-limited region, but cost-free simulation alone cannot select an optimum.
+
 ## Full scenario results
 
 | Dispatch | Fleet | Max attempts | Completion | Total fare | Fare / fleet-online h | Fare / engaged h | Deadhead min | Utilization | Stale |
@@ -65,6 +96,16 @@ Nearest-first consistently reduces deadhead and fare-earning time per completed 
 
 Nearest-first has lower utilization partly because vehicles spend less time occupied per finished request. Lower utilization is therefore not automatically worse in this comparison.
 
+The additional efficiency metrics show the same pattern with 42 units and three attempts:
+
+| Metric | Random | Nearest-first |
+|---|---:|---:|
+| Fare per engaged hour | £16.38 | **£20.61** |
+| Fare per passenger + deadhead mile | £0.734 | **£0.943** |
+| Passenger time / engaged time | 37.0% | **46.5%** |
+
+Fare per total traveled mile uses total fare ÷ (passenger miles + deadhead miles). Passenger-time share uses total passenger time ÷ (deadhead + pickup waiting + passenger time). Both are ratios of sums over finished trips.
+
 ### Additional attempts have diminishing returns and service costs
 
 Five attempts increase total fare and completion beyond three attempts, but the marginal gain depends strongly on supply:
@@ -81,6 +122,9 @@ Larger fleets reduce staleness and increase total fare when retries are availabl
 
 ## Figures
 
+- `output/fare_per_engaged_hour.png`
+- `output/fare_per_total_traveled_mile.png`
+- `output/passenger_time_share_of_engaged_time.png`
 - `output/total_fare.png`
 - `output/vehicle_utilization.png`
 - `output/revenue_per_fleet_online_hour.png`

@@ -70,6 +70,16 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(simulation.units[0].state, "free")
         self.assertAlmostEqual(simulation.units[0].position.lat, 51.52)
         self.assertGreater(details.iloc[0]["engaged_min"], 0)
+        expected_miles = details.iloc[0]["passenger_miles"] + details.iloc[0]["deadhead_miles"]
+        self.assertAlmostEqual(metrics["total_traveled_miles"], expected_miles)
+        self.assertAlmostEqual(
+            metrics["revenue_per_total_traveled_mile_gbp"],
+            metrics["total_fare_gbp"] / expected_miles,
+        )
+        self.assertAlmostEqual(
+            metrics["passenger_time_share_of_engaged_time"],
+            details.iloc[0]["passenger_min"] / details.iloc[0]["engaged_min"],
+        )
 
     def test_rejections_retry_until_attempt_cap(self):
         simulation = FleetSimulation(

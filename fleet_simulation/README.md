@@ -101,6 +101,12 @@ uv run --project fleet_simulation python fleet_simulation/run_scenarios.py \
   --replications 1 --save-details --output-dir fleet_simulation/output/details
 ```
 
+After the simulation, generate paired statistical tests and per-vehicle analyses:
+
+```bash
+uv run --project fleet_simulation python fleet_simulation/analyze_strategies.py
+```
+
 Example sensitivity run without overwriting the baseline:
 
 ```bash
@@ -118,6 +124,14 @@ uv run --project fleet_simulation python fleet_simulation/run_scenarios.py \
 - `output/simulation_policy_comparisons.csv`: random-minus-nearest total fare for matched fleet, attempt limit, and seed.
 - `output/simulation_policy_comparison_summary.csv`: paired mean differences and random-higher shares by scenario.
 - `output/simulation_summary.md`: interpretation of the current baseline.
+- `output/simulation_strategy_statistical_tests.csv`: paired t-tests, confidence intervals, paired effect sizes, and BH-adjusted p-values for six revenue/efficiency responses.
+- `output/simulation_strategy_statistical_tests.md`: test summary and interpretation boundary.
+- `output/simulation_analysis_paired_runs.csv`: analysis-ready matched runs.
+- `output/total_fare_per_vehicle.png`: total fare divided by active fleet size.
+- `output/marginal_fare_per_additional_vehicle.png`: slope of total fare between adjacent fleet sizes.
+- `output/fare_per_engaged_hour.png`
+- `output/fare_per_total_traveled_mile.png`
+- `output/passenger_time_share_of_engaged_time.png`
 - `output/total_fare.png`
 - `output/vehicle_utilization.png`
 - `output/revenue_per_fleet_online_hour.png`
@@ -125,6 +139,17 @@ uv run --project fleet_simulation python fleet_simulation/run_scenarios.py \
 - `output/mean_deadhead_time.png`
 
 Revenue per fleet-online hour is total fare divided by `fleet_size × horizon hours`. Revenue per engaged hour and per passenger mile are **ratios of sums**, not averages of trip-level ratios. Engaged time includes deadhead, pickup waiting, and passenger time for finished trips.
+
+Consequently, nearest-first can substantially increase revenue per engaged hour while leaving revenue per fleet-online hour nearly unchanged: total fare and the full-horizon online denominator are similar, but the engaged-time denominator is smaller. If saved time could reduce driver online hours or serve additional endogenous demand, the online-hour comparison could change.
+
+Additional primary efficiency metrics are:
+
+- **Fare per total traveled mile:** total fare ÷ (passenger miles + deadhead miles).
+- **Passenger-time share of engaged time:** total passenger time ÷ (deadhead + pickup waiting + passenger time).
+
+Both use ratios of sums over finished trips. Post-acceptance failures consume the assumed failure delay but generate no simulated travel, so they do not add passenger or deadhead miles. Vehicle utilization remains a separate metric because it also includes offer and post-acceptance failure time.
+
+The paired tests cover total fare, fare per active vehicle, fare per fleet-online hour, fare per engaged hour, fare per total traveled mile, and passenger-time share of engaged time. They use five matched seeds per scenario and BH adjustment within each response across 12 cells. They quantify Monte Carlo differences under fixed assumptions, not real-world uncertainty. Non-significance is not evidence of equivalence; equivalence testing would require a pre-specified practical margin.
 
 ## Tests and validation
 
