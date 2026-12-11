@@ -1,0 +1,5 @@
+# tex-fmt.toml
+wrap = true       # wrap long lines
+wraplen = 120     # max line length
+tabsize = 4       # spaces per indent level
+format-tables = false
