@@ -1,0 +1,964 @@
+% !TeX TS-program = xelatex
+% !BIB TS-program = bibtex
+
+% Full instructions available at:
+% https://github.com/pcafrica/focus-beamertheme
+\documentclass[aspectratio=169]{beamer}
+\usepackage{csquotes}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\setlength{\abovecaptionskip}{3pt}
+\pgfplotsset{compat=1.18}
+\pgfplotstableset{col sep=comma}
+\usepgfplotslibrary{fillbetween}
+\usepgfplotslibrary{statistics}
+
+% Dataset fields can be written without escaping underscores.
+\newcommand{\codefield}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\mathfield}[1]{\text{\codefield{#1}}}
+
+\usetheme{focus}
+
+\definecolor{main}{RGB}{92, 138, 168}
+\definecolor{background}{RGB}{240, 247, 255}
+\definecolor{plotblue}{HTML}{24557A}
+\definecolor{plotred}{HTML}{B2182B}
+\definecolor{plotorange}{HTML}{EF8A62}
+\definecolor{plotlightblue}{HTML}{91BFDB}
+
+\pgfplotsset{
+    correlation plot/.style={
+        width=0.90\linewidth,
+        height=0.56\textheight,
+        grid=major,
+        major grid style={draw=black!12},
+        axis line style={draw=none},
+        tick style={draw=none},
+        tick label style={font=\scriptsize, text=black!65},
+        label style={font=\small},
+        clip=true
+    },
+    category plot/.style={
+        width=0.69\linewidth,
+        height=0.65\textheight,
+        grid=major,
+        major grid style={draw=black!12},
+        axis line style={draw=none},
+        tick style={draw=none},
+        x tick label style={font=\scriptsize, text=black!65},
+        y tick label style={
+            font=\tiny, text=black!75, align=right, text width=1.65in
+        },
+        label style={font=\small},
+        ytick={1,...,12},
+        ymin=0.4,
+        ymax=12.6,
+        boxplot/box extend=0.65,
+        clip=true
+    }
+}
+
+% Reconstruct an exported ggplot2 LOESS figure from its point/smooth CSVs.
+\newcommand{\correlationplot}[3]{%
+    \begin{tikzpicture}
+        \begin{axis}[correlation plot, xlabel={#2}, ylabel={#3}]
+            \addplot[name path=upper, draw=none, forget plot]
+            table[col sep=comma, x=x, y=ymax]
+            {figures_data/part1_correlation/#1_smooth.csv};
+            \addplot[name path=lower, draw=none, forget plot]
+            table[col sep=comma, x=x, y=ymin]
+            {figures_data/part1_correlation/#1_smooth.csv};
+            \addplot[plotorange, opacity=0.28, forget plot]
+            fill between[of=upper and lower];
+            \addplot[
+                only marks, mark=*, plotblue, opacity=0.18,
+                mark size=0.45pt, forget plot
+            ]
+            table[col sep=comma, x=x, y=y]
+            {figures_data/part1_correlation/#1_points.csv};
+            \addplot[plotred, thick, forget plot]
+            table[col sep=comma, x=x, y=y]
+            {figures_data/part1_correlation/#1_smooth.csv};
+        \end{axis}
+    \end{tikzpicture}%
+}
+
+\newcommand{\categoryplot}[3]{%
+    \begin{tikzpicture}
+        \begin{axis}[
+                category plot,
+                xlabel={#2},
+                yticklabels from table=
+                {figures_data/part1_correlation/#1_boxplot.csv}{label},
+                #3
+            ]
+            \input{figures_data/part1_correlation/#1_boxes.tex}
+        \end{axis}
+    \end{tikzpicture}%
+}
+
+\title{DevGrid Technical Interview}
+\subtitle{Ride-hailing operations}
+\author{Fillipe Goulart}
+% \titlegraphic{\includegraphics[scale=1.25]{focus-logo.pdf}}
+% \institute{Institute Name \\ Institute Address}
+\date{\today}
+
+% Footline info is printed only if [numbering=fullbar].
+%\footlineinfo{Custom footline text}
+
+\begin{document}
+\begin{frame}
+    \maketitle
+\end{frame}
+
+\section{Introduction}
+\begin{frame}{Problem Statement}
+    \begin{block}{Statement}
+        Please find attached an anonymized trip-level dataset from our ride-hailing operations. It covers
+        $\approx 5{,}500$ ride requests with details on timing, location, pricing, and status. We would like
+        you to explore the data and share insights that could help us optimise our ride-hailing operations -
+        the specific angle and approach are entirely up to you. Optional - Feel free to try out SimPy or any
+        other basic simulator, if you want.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Understanding the process}
+    \begin{enumerate}
+        \item Trip booking
+        \item Order dispatching
+        \item Driver acceptance
+        \item Pickup point arrival
+        \item Passenger pickup
+        \item Passenger drop-off
+        \item Fare finalization
+    \end{enumerate}
+
+    \pause
+
+    \vspace{0.25cm}
+
+    Not all trips follow the full lifecycle, so rejections can occur.
+
+\end{frame}
+
+\begin{frame}{Understanding the process: more details}
+    \begin{enumerate}
+        \item Trip booking
+        \item Order dispatching
+            \begin{itemize}
+                \item Equal to "Trip booking" time for 5{,}545 of 5{,}576 rows
+                \item The 31 differing ones are scheduled trips
+            \end{itemize}
+            \pause
+        \item Driver acceptance
+            \begin{itemize}
+                \item Generally blank when \texttt{status} is "Driver did not respond" or "Driver rejected"
+                \item There are exceptions, so timestamps should be used in conjunction to \texttt{status}
+            \end{itemize}
+            \pause
+        \item Pickup point arrival = Passenger pickup in all cases
+            \begin{itemize}
+                \item So "passenger pickup" may be misleading as it is filled even in "Rider did not show" cases
+            \end{itemize}
+        \item Passenger drop-off
+        \item Fare finalization
+    \end{enumerate}
+
+\end{frame}
+
+\begin{frame}[fragile]{Additional fields}
+
+    All durations respect the differences of specific timestamp variables, so data is valid in this regard.
+
+    \begin{itemize}
+            \item \verb|ride_duration_in_min| is the passenger trip time
+            \begin{itemize}
+                    \item Equals \verb|dropoff_trip_datetime - pickedup_trip_datetime|
+            \end{itemize}
+
+            \vspace{0.25cm}
+            \pause
+
+            \item \verb|waiting_duration_in_min| is the time the driver waits for a rider at the pickup
+            point
+            \begin{itemize}
+                    \item Equals \verb|pickedup_trip_datetime - arrived_to_pickup_datetime|
+                \item It is equal to \(0\) everywhere
+            \end{itemize}
+
+            \vspace{0.25cm}
+            \pause
+
+            \item \verb|pickup_duration_in_min| happens in acceptance, and is the time taken from the
+            vehicle's current location to the pickup point
+            \begin{itemize}
+                    \item Equals \verb|arrived_to_pickup_datetime - order_accepted_timestamp|
+                    \item Rename \verb|deadhead_time_in_min| for more clarity
+            \end{itemize}
+
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}[fragile]{Assumptions}
+    \begin{itemize}
+            \item The best monetary variable we have is \verb|trip_price_in_pound|
+            \vspace{0.25cm}
+            \pause
+
+        \item It will be treated as \enquote{the driver's income from the trip}, regardless if is liquid,
+            there is a commission sent to Bolt etc.
+            \vspace{0.25cm}
+            \pause
+
+        \item We will consider it the main response variable, to be maximized
+
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Defining efficiency optimization}
+    \footnotesize
+    \setlength{\abovedisplayskip}{2pt}
+    \setlength{\belowdisplayskip}{2pt}
+    \setlength{\abovedisplayshortskip}{1pt}
+    \setlength{\belowdisplayshortskip}{1pt}
+    We will consider three fare-based metrics.
+
+    \begin{description}
+        \item[Total revenue:] Sum of \codefield{trip_price_in_pound} across completed trips
+
+            \[
+                R^{\text{total}} = \sum \mathfield{trip_price_in_pound}
+            \]
+            \pause
+
+        \item[Revenue per engaged hour:] fare per total engaged time
+
+            {\scriptsize
+                \setlength{\jot}{0pt}
+                \begin{align*}
+                    \mathfield{engaged_time} = {} &
+                    \mathfield{deadhead_to_pickup_duration_min} \\
+                    & + \mathfield{pickup_waiting_duration_min} \\
+                    & + \mathfield{passenger_trip_duration_min}
+                \end{align*}
+
+                \[
+                    R^{\text{per engaged hour}} =
+                    \frac{60 \times \, \mathfield{trip_price_in_pound}}
+                    {\mathfield{engaged_time}}
+                \]
+            }
+            \pause
+
+        \item[Revenue per passenger mile:] fare per passenger-trip distance
+
+            \[
+                R^{\text{per passenger mile}} =
+                \frac{\mathfield{trip_price_in_pound}}
+                {\mathfield{distance_in_miles}}
+            \]
+    \end{description}
+
+\end{frame}
+
+\begin{frame}{Suggested Directions}
+
+    \enquote{Optimizing operations} will be translated into investigating two fronts:
+    \vspace{0.25cm}
+    \pause
+
+    \begin{description}
+        \item[Maximize revenue in completed trips]: Among \codefield{Finished} trips, which independent
+            variables (predictors) seems to affect all revenues the most?
+            \vspace{0.25cm}
+            \pause
+        \item[Maximize number of completed trips:] which predictors are best associated with requests ending
+            as a \codefield{Finished} trip?
+
+    \end{description}
+
+\end{frame}
+
+\section{{Experiment 1:\\ Completed trips}}
+
+\begin{frame}{Data tidying}
+    \begin{itemize}
+        \item Parse time strings into proper timestamps
+            \begin{itemize}
+                \item \codefield{2026-08-19 23:42:43} becomes \codefield{2026-08-19T23:42:43Z}
+            \end{itemize}
+            \vspace{0.1cm}
+
+        \item Convert ids (e.g., \codefield{trip_id}) into factors instead of numeric types
+            \vspace{0.1cm}
+
+        \item Split coordinates string into lat and lng fields
+            \begin{itemize}
+                \item
+                    \begin{tabular}[c]{@{}c@{}}
+                        \codefield{coordinates} \\
+                        \codefield{51.462382,-0.186813}
+                    \end{tabular}
+                    \quad $\longrightarrow$ \quad
+                    \begin{tabular}[c]{@{}cc@{}}
+                        \codefield{lat} & \codefield{lng} \\
+                        \codefield{51.462382} & \codefield{-0.186813}
+                    \end{tabular}
+            \end{itemize}
+            \vspace{0.1cm}
+
+        \item Create extra fields with clearer definitions:
+            \begin{itemize}
+                \item \codefield{deadhead_to_pickup_duration_min}, \codefield{engaged_duration_min}
+                \item booking date, hour, and day of week;
+            \end{itemize}
+            \vspace{0.1cm}
+
+        \item Create extra revenues \(R^{\text{per engaged hour}}\) and \(R^{\text{per passenger mile}}\) fields
+
+    \end{itemize}
+    \vspace{0.25cm}
+
+    \pause
+
+    Programming language used: R.
+\end{frame}
+
+\begin{frame}{Data auditing}
+    Four trips had \codefield{Finished} status but produced zero total fare.
+
+    \begin{center}
+        \scriptsize
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}ccccccc@{}}
+            \hline
+            \codefield{trip_id} & \codefield{status} &
+            \begin{tabular}[c]{@{}c@{}}\codefield{distance_}\\\codefield{in_miles}
+            \end{tabular} &
+            \begin{tabular}[c]{@{}c@{}}\codefield{trip_price_}\\\codefield{in_pound}
+            \end{tabular} &
+            \begin{tabular}[c]{@{}c@{}}\codefield{engaged_}\\\codefield{duration_min}
+            \end{tabular} &
+            \begin{tabular}[c]{@{}c@{}}\codefield{fare_per_}\\\codefield{engaged_hour}
+            \end{tabular} &
+            \begin{tabular}[c]{@{}c@{}}\codefield{fare_per_}\\\codefield{passenger_mile}
+            \end{tabular} \\
+            \hline
+            \codefield{15159907} & \codefield{Finished} & \codefield{0.010} & \codefield{0} & \codefield{NA}
+            & \codefield{NA} & \codefield{0} \\
+            \codefield{15175320} & \codefield{Finished} & \codefield{0.130} & \codefield{0} &
+            \codefield{47.167} & \codefield{0} & \codefield{0} \\
+            \codefield{15175325} & \codefield{Finished} & \codefield{0.720} & \codefield{0} & \codefield{NA}
+            & \codefield{NA} & \codefield{0} \\
+            \codefield{15175385} & \codefield{Finished} & \codefield{0} & \codefield{0} & \codefield{NA} &
+            \codefield{NA} & \codefield{NA} \\
+            \hline
+        \end{tabular}
+
+        \vspace{0.1cm}
+        Distances and engaged duration are rounded for display.
+    \end{center}
+
+    \pause
+    Given the lack of extra info (price discount? rounding error? unexpected \codefield{NA} to 0
+    conversion?), we decided to \emph{retain} this data in the analysis.
+
+\end{frame}
+
+\begin{frame}{Data analysis: preliminaries}
+    Possible predictors:
+
+    \begin{columns}[t, onlytextwidth]
+        \column{0.57\textwidth}
+        {\footnotesize
+            \begin{itemize}
+                \item Numerical:
+                    \begin{itemize}
+                        \item \codefield{distance_in_miles},
+                        \item \codefield{deadhead_to_pickup_duration_min},
+                        \item \codefield{passenger_trip_duration_min},
+                        \item \codefield{engaged_duration_min},
+                        \item \codefield{inroute_duration_in_min},
+                        \item \codefield{pickup_lat},
+                        \item \codefield{pickup_lon},
+                        \item \codefield{dropoff_lat},
+                        \item \codefield{dropoff_lon}
+                    \end{itemize}
+            \end{itemize}
+        }
+
+        \column{0.39\textwidth}
+        {\footnotesize
+            \begin{itemize}
+                \item Categorical:
+                    \begin{itemize}
+                        \item \codefield{category},
+                        \item \codefield{vehicle_model},
+                        \item \codefield{driver_id},
+                        \item \codefield{vehicle_id},
+                        \item \codefield{payment_type},
+                        \item \codefield{is_scheduled},
+                        \item \codefield{trip_hour},
+                        \item \codefield{booking_day_of_week}
+                    \end{itemize}
+            \end{itemize}
+        }
+    \end{columns}
+
+\end{frame}
+
+\begin{frame}{Data analysis: Correlation/Association}
+
+    \begin{itemize}
+        \item For each revenue response, we compute the correlation/association between it and each predictor.
+            \begin{itemize}
+                \item For \emph{numerical} predictors, we use Spearmen's rho correlation test
+                \item For \emph{categorical} predictors, we use Kruskal--Wallis with rank-based \(\eta^2\)
+            \end{itemize}
+
+            \vspace{0.25cm}
+            \pause
+        \item As this involves multiple tests, $P$-values were adjusted with Benjamini-Hochberg method.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Total fare: results}
+
+    The numerical predictors with biggest correlation are as follows.
+
+    \begin{table}
+        \centering
+        \caption{Strongest numerical associations with total fare.}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Predictor & Spearman $\rho$ \\
+            \midrule
+            Passenger-trip duration & 0.897 \\
+            Distance & 0.873 \\
+            Engaged duration & 0.864 \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    The \codefield{category} was the categorical predictor with biggest association.
+\end{frame}
+
+\begin{frame}{Correlation: total fare vs passenger duration}
+    \centering
+    Spearman $\rho = 0.897$; red line = LOESS with 95\% confidence ribbon
+    \begin{figure}
+        \centering
+        \correlationplot{total_fare_vs_passenger_duration}
+        {Passenger-trip duration (minutes)}{Trip price (\pounds)}
+        \caption{$n = 1{,}605$ eligible finished trips. Descriptive association, not a causal effect.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Correlation: total fare vs. passenger distance}
+    \centering
+    Spearman $\rho = 0.873$; red line = LOESS with 95\% confidence ribbon
+    \begin{figure}
+        \centering
+        \correlationplot{total_fare_vs_distance}
+        {Passenger-trip distance (miles)}{Trip price (\pounds)}
+        \caption{$n = 1{,}608$ eligible finished trips. Descriptive association, not a causal effect.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Correlation: total fare vs. engaged time}
+    \centering
+    Spearman $\rho = 0.864$; red line = LOESS with 95\% confidence ribbon
+    \begin{figure}
+        \centering
+        \correlationplot{total_fare_vs_engaged_time}
+        {Engaged time (minutes)}{Trip price (\pounds)}
+        \caption{$n = 1{,}605$ eligible finished trips. Descriptive association, not a causal effect.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Association: total fare by category}
+    \centering
+    Kruskal--Wallis rank $\eta^2 = 0.199$; categories ordered by median
+    \begin{figure}
+        \centering
+        \categoryplot{total_fare_by_category}
+        {Trip price (\pounds; pseudo-log axis)}{
+            xtick={0,3.220471998,3.912422766,4.317665844,4.605270171},
+            xticklabels={0,25,50,75,100}
+        }
+        \caption{$n = 1{,}608$. Levels with $n < 20$ are pooled. Outliers are hidden, not removed from
+        boxplot statistics.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Total fare: Linear regression}
+    \footnotesize
+    \setlength{\abovedisplayskip}{3pt}
+    \setlength{\belowdisplayskip}{3pt}
+    \begin{align*}
+        \mathfield{trip_price_in_pound}_i = {} &
+        3.578 + 0.836 \, \mathfield{distance_in_miles}_i \\
+        & + 0.201 \, \mathfield{passenger_trip_duration_min}_i \\
+        & - 0.030 \, \mathfield{deadhead_to_pickup_duration_min}_i \\
+        & + \sum_{c \neq c_0} \gamma_c C_{ic}
+        + \sum_{h \neq 17} \delta_h H_{ih}
+        + \varepsilon_i
+    \end{align*}
+
+    $C_{ic}$ and $H_{ih}$ are category and booking-hour indicators;
+    $\gamma_c$ and $\delta_h$ are estimated fare offsets. References are
+    Bolt [Greater London] and hour 17, respectively.
+
+    \begin{table}
+        \centering
+        \caption{Total-fare model fit.}
+        \scriptsize
+        \begin{tabular}{@{}rrrrrr@{}}
+            \toprule
+            $n$ & Drivers & $R^2$ & Adjusted $R^2$ & RMSE & MAE \\
+            \midrule
+            1{,}605 & 40 & 0.920 & 0.919 & \pounds 3.30 & \pounds 2.18 \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    Coefficients describe adjusted associations, not causal effects.
+\end{frame}
+
+\begin{frame}{Total fare: Analysis}
+
+    \begin{itemize}
+        \item Total revenue is highly dependent on trip distance, followed by trip duration
+            \vspace{0.25cm}
+        \item Category also has high impact, with airport-related ones having positive adjusted associations.
+            \begin{itemize}
+                \item For example, compared to \codefield{Bolt [Greater London]}, \codefield{Heathrow} is
+                    associated with +£9.75 total fare in the raw-scale adjusted model
+            \end{itemize}
+            \vspace{0.25cm}
+        \item Deadhead times are negatively associated, but with much smaller effect
+            \vspace{0.25cm}
+        \item Trip hour also has a much smaller effect
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Fare per engaged hour: Linear regression}
+    \footnotesize
+    \setlength{\abovedisplayskip}{3pt}
+    \setlength{\belowdisplayskip}{3pt}
+    \begin{align*}
+        \mathfield{fare_per_engaged_hour}_i = {} &
+        33.205 + 0.783 \, \mathfield{distance_in_miles}_i \\
+        & - 0.254 \, \mathfield{passenger_trip_duration_min}_i \\
+        & - 0.765 \, \mathfield{deadhead_to_pickup_duration_min}_i \\
+        & + \sum_{c \neq c_0} \gamma_c C_{ic}
+        + \sum_{h \neq 17} \delta_h H_{ih}
+        + \varepsilon_i
+    \end{align*}
+
+    Category and booking-hour offsets use the same indicators and references
+    as the total-fare model: Bolt [Greater London] and hour 17.
+
+    \begin{table}
+        \centering
+        \caption{Engaged-hour model fit; errors are in \pounds/hour.}
+        \scriptsize
+        \begin{tabular}{@{}rrrrrr@{}}
+            \toprule
+            $n$ & Drivers & $R^2$ & Adjusted $R^2$ & RMSE & MAE \\
+            \midrule
+            1{,}605 & 40 & 0.546 & 0.537 & 6.07 & 4.39 \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    Coefficients describe adjusted associations, not causal effects.
+\end{frame}
+
+\begin{frame}{Fare per engaged hour: Analysis}
+    \begin{itemize}
+        \item Deadhead has a clear negative adjusted association: $-0.765$ \pounds/hour per additional minute
+            (95\% CI: $[-0.852, -0.679]$).
+            \vspace{0.2cm}
+        \item Longer passenger duration is associated with lower hourly revenue, while distance has a
+            positive adjusted association.
+            \vspace{0.2cm}
+        \item Category also matters: Heathrow is associated with $+8.83$ \pounds/hour relative to Bolt
+            [Greater London], but category mixes product, geography, and airport status.
+            \vspace{0.2cm}
+        \item The raw model has moderate explanatory power; the nonlinear sensitivity model retains a
+            negative deadhead association.
+    \end{itemize}
+\end{frame}
+
+% I believe we can skip these graphs and just show the linear regression results
+% \begin{frame}{Correlation: engaged-hour fare vs. deadhead}
+%     \centering
+%     Spearman $\rho = -0.498$; red line = LOESS with 95\% confidence ribbon
+%     \begin{figure}
+%         \centering
+%         \correlationplot{engaged_hour_vs_deadhead}
+%         {Deadhead-to-pickup time (minutes)}{Fare per engaged hour (\pounds/hour)}
+%         \caption{$n = 1{,}605$ eligible finished trips. Descriptive association, not a causal effect.}
+%     \end{figure}
+% \end{frame}
+%
+% \begin{frame}{Association: engaged-hour fare by category}
+%     \centering
+%     Kruskal--Wallis rank $\eta^2 = 0.143$; categories ordered by median
+%     \begin{figure}
+%         \centering
+%         \categoryplot{engaged_hour_by_category}
+%         {Fare per engaged hour (\pounds/hour)}{}
+%         \caption{$n = 1{,}605$. Levels with $n < 20$ are pooled. Outliers are hidden, not removed from
+%         boxplot statistics.}
+%     \end{figure}
+% \end{frame}
+
+\begin{frame}{Fare per passenger-mile: Linear regression}
+    \footnotesize
+    \setlength{\abovedisplayskip}{3pt}
+    \setlength{\belowdisplayskip}{3pt}
+    \begin{align*}
+        \mathfield{fare_per_passenger_mile}_i = {} &
+        3.414 - 0.103 \, \mathfield{distance_in_miles}_i \\
+        & + \sum_{c \neq c_0} \gamma_c C_{ic}
+        + \varepsilon_i
+    \end{align*}
+
+    $C_{ic}$ denotes category indicators, with Bolt [Greater London]
+    as reference. No booking-hour terms are included in this specification.
+
+    \begin{table}
+        \centering
+        \caption{Passenger-mile model fit; errors are in \pounds/mile.}
+        \scriptsize
+        \begin{tabular}{@{}rrrrrr@{}}
+            \toprule
+            $n$ & Drivers & $R^2$ & Adjusted $R^2$ & RMSE & MAE \\
+            \midrule
+            1{,}607 & 40 & 0.321 & 0.316 & 1.351 & 0.844 \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    Coefficients describe adjusted associations, not causal effects.
+\end{frame}
+
+\begin{frame}{Fare per passenger-mile: Analysis}
+    \begin{itemize}
+        \item Distance has the strongest numerical association (Spearman $\rho = -0.772$) and a negative
+            adjusted coefficient: $-0.103$ \pounds/mile per additional mile.
+            \vspace{0.2cm}
+        \item Category also has a substantial association (rank $\eta^2 = 0.274$). Heathrow is associated
+            with $+1.27$ \pounds/mile relative to Bolt [Greater London].
+            \vspace{0.2cm}
+        \item Distance is part of the response denominator, so this is partly a mechanical ratio relationship
+            rather than an independent behavioural or pricing effect.
+    \end{itemize}
+\end{frame}
+
+% \begin{frame}{Association: passenger-mile fare by category}
+%     \centering
+%     Kruskal--Wallis rank $\eta^2 = 0.274$; categories ordered by median
+%     \begin{figure}
+%         \centering
+%         \categoryplot{passenger_mile_by_category}
+%         {Fare per passenger mile (\pounds/mile)}{}
+%         \caption{$n = 1{,}607$. Levels with $n < 20$ are pooled. Outliers are hidden, not removed from
+%         boxplot statistics.}
+%     \end{figure}
+% \end{frame}
+%
+% \begin{frame}{Correlation: passenger-mile fare vs. distance}
+%     \centering
+%     Spearman $\rho = -0.772$; red line = LOESS with 95\% confidence ribbon
+%     \begin{figure}
+%         \centering
+%         \correlationplot{passenger_mile_vs_distance}
+%         {Passenger-trip distance (miles)}{Fare per passenger mile (\pounds/mile)}
+%         \caption{$n = 1{,}607$ eligible finished trips. Distance is in the response denominator.}
+%     \end{figure}
+% \end{frame}
+
+\section{{Interlude:\\ Uber h3 cells}}
+
+\begin{frame}{Motivation}
+    \begin{itemize}
+        \item Coordinates are numerical variables, but their interpretation can be difficult
+            \begin{itemize}
+                \item e.g., bigger latitudes mean more to the north, and so on
+            \end{itemize}
+            \vspace{0.2cm}
+        \item A possibly more interesting idea is to check if a \enquote{neighborhood} has an impact on total revenue.
+        \item Suggestion: use Uber h3 cells to \enquote{discretize} the city into cells and model these neighborhoods.
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{H3 cells: Visualization}
+
+    \begin{alert}{Show map}
+    \end{alert}
+
+    \pause
+    \vspace{0.25cm}
+
+    \begin{itemize}
+        \item We adopted resolution 6, which is typical in urban zones and had not too few trips in some cells
+        \item Project was implemented in Python 3 using OpenFreeMap for the tiles
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{H3 cells: Analysis}
+    \footnotesize
+    Screened separately with Kruskal--Wallis rank $\eta^2$; not entered as
+    effects in the adjusted revenue models.
+
+    \vspace{0.1cm}
+    \begin{table}
+        \centering
+        \caption{Unadjusted spatial association at H3 resolution 6.}
+        \scriptsize
+        \begin{tabular}{@{}lrrp{0.42\textwidth}@{}}
+            \toprule
+            Response & Pickup $\eta^2$ & Dropoff $\eta^2$ & Interpretation \\
+            \midrule
+            Total fare & 0.081 & 0.101 & Moderate; airport/long-trip cells drive extremes \\
+            Fare per engaged hour & 0.051 & 0.055 & Small spatial separation \\
+            Fare per passenger mile & 0.177 & 0.194 & Strongest H3 association \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    \pause
+    \begin{itemize}
+            \setlength{\itemsep}{1pt}
+        \item \textbf{Total fare:} Heathrow-area cell is highest (\pounds 40.41 pickup, $n=33$; \pounds 32.94
+            dropoff, $n=71$), reflecting long airport trips.
+        \item \textbf{Fare per engaged hour:} same area is highest (\pounds 36.45/hour pickup; \pounds
+            34.26/hour dropoff), but the overall spatial effect remains small.
+        \item \textbf{Fare per passenger mile:} central short-trip cells reach \pounds 3.68/mile (dropoff),
+            while Heathrow is \pounds 2.10/mile on
+            trips with median distance near 17 miles.
+        \item Only 21 of 65 pickup and 17 of 94 dropoff cells have $n\geq20$; sparser cells were pooled.
+            Treat location as an unadjusted proxy, not a causal neighbourhood effect.
+    \end{itemize}
+\end{frame}
+
+\section{{Interlude:\\ Street distances}}
+
+\begin{frame}{Motivation}
+    \begin{itemize}
+        \item From experiment 1, we noticed that trip distance has a high effect on revenue. We wonder if
+            this applies to trip success as well
+            \vspace{0.1cm}
+        \item However, not-\codefield{Finished} trips lack this data
+            \vspace{0.1cm}
+        \item While it is not clear how this distance is computed, if we have a well-validated proxy for it,
+            we could extend it to the other records
+            \vspace{0.1cm}
+            \pause
+        \item Here, we suggest to use the Open Source Routing Machine (OSRM) to compute street distances
+            between pickups and drop-offs
+            \vspace{0.1cm}
+        \item Map data was downloaded from Geofabrik for England, and the service was run locally with docker
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{OSRM example}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.97\textwidth,height=0.66\textheight,keepaspectratio]
+        {figures_data/osrm_example/osrm_route_example.png}
+        \caption{Finished trip 15160037: the OSRM street route is 3.16 miles, compared with a 2.08-mile
+        straight-line haversine distance (recorded distance: 3.20 miles).}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{OSRM validation}
+    \begin{table}
+        \centering
+        \caption{Validation against recorded distance on 1{,}608 finished trips.}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Measure & Haversine & OSRM street \\
+            \midrule
+            Pearson correlation & 0.955 & \textbf{0.964} \\
+            Spearman correlation & 0.953 & \textbf{0.961} \\
+            MAE (miles) & 2.278 & \textbf{0.749} \\
+            Median absolute error (miles) & 1.380 & \textbf{0.262} \\
+            Median recorded/estimated ratio & 1.413 & \textbf{1.037} \\
+            Absolute error $\leq$ 1 mile & 34.5\% & \textbf{83.8\%} \\
+            Identity $R^2$ & 0.772 & \textbf{0.924} \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    \footnotesize
+    \begin{itemize}
+        \item \textbf{Median recorded/estimated ratio:} the median of
+            \codefield{distance_in_miles} divided by the estimated distance,
+            computed trip by trip. Thus, 1.413 means the typical recorded
+            distance is 41.3\% larger than haversine, while 1.037 means it is
+            only 3.7\% larger than OSRM.
+        \item \textbf{Absolute error $\leq$ 1 mile:} the share of trips for
+            which $|\text{recorded} - \text{estimated}| \leq 1$ mile.
+    \end{itemize}
+\end{frame}
+
+\section{{Experiment 2:\\ Request success}}
+
+\begin{frame}{Data tidying}
+
+    \begin{itemize}
+        \item Same pre-processing as before (time parsing, coordinates split etc.)
+            \vspace{0.1cm}
+        \item All trip distances are replaced with OSRM street distances
+            \vspace{0.1cm}
+        \item Response variable is set to be \codefield{status}, in which we mainly compare \codefield{Finished} with the rest.
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Overall success model}
+    \scriptsize
+    \setlength{\abovedisplayskip}{1pt}
+    \setlength{\belowdisplayskip}{1pt}
+    Let $P_i = P(\mathfield{status}_i = \text{Finished})$.
+    \begin{align*}
+        \operatorname{logit}(P_i) = {} &
+        \alpha_{\mathrm{driver}(i)}
+        - 0.007 \, \mathfield{street_distance_miles}_i
+        + \text{linear coordinate terms}_i \\
+        & + \sum_{c \neq c_0} \gamma_c C_{ic}
+        + \sum_{h \neq 13} \delta_h H_{ih} \\
+        & + \sum_{d \neq \mathrm{Mon}} \eta_d D_{id}
+        + \theta \, \mathbb{1}(\text{scheduled}_i)
+        + \lambda \, \mathbb{1}(\text{business}_i)
+    \end{align*}
+
+    References: Bolt [Greater London], hour 13, Monday, unscheduled, in-app.
+    Driver intercepts control repeated driver behaviour.
+
+    \begin{table}
+        \centering
+        \caption{Largest non-driver contrasts by absolute log-odds.}
+        \scriptsize
+        \renewcommand{\arraystretch}{0.90}
+        \begin{tabular}{@{}lrrrl@{}}
+            \toprule
+            Contrast & Log-odds & Odds ratio & 95\% CI & $n$ \\
+            \midrule
+            Booking hour 6 vs. 13 & 1.66 & 5.23 & 2.49--11.00 & 78 \\
+            Comfort [Central London] & 1.47 & 4.34 & 2.51--7.49 & 51 \\
+            Booking hour 8 vs. 13 & 1.43 & 4.19 & 2.77--6.34 & 174 \\
+            Electric [Greater London] & $-0.92$ & 0.40 & 0.10--1.60 & 20 \\
+            Booking hour 7 vs. 13 & 0.86 & 2.37 & 1.50--3.74 & 117 \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    $n=5{,}576$ requests, 28.8\% finished, 42 drivers; AUC $=0.736$,
+    McFadden pseudo-$R^2=0.123$, Brier $=0.176$. Odds ratios are not
+    probability multipliers. The Electric contrast is imprecise ($n=20$).
+\end{frame}
+
+\begin{frame}{Funnel decomposition}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{table}
+                \centering
+                \caption{Conditional request funnel}
+                \scriptsize
+                \begin{tabular}{@{}p{2.35cm}rrr@{}}
+                    \toprule
+                    Stage & Eligible & Events & Rate \\
+                    \midrule
+                    Driver responded & 5{,}576 & 3{,}206 & \textbf{57.5\%} \\
+                    Accepted among responders & 3{,}206 & 2{,}182 & \textbf{68.1\%} \\
+                    Finished among accepted & 2{,}182 & 1{,}608 & \textbf{73.7\%} \\
+                    \bottomrule
+                \end{tabular}
+            \end{table}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \begin{table}
+                \centering
+                \caption{Composition of unsuccessful requests}
+                \scriptsize
+                \begin{tabular}{@{}p{2.85cm}rr@{}}
+                    \toprule
+                    Status & Count & Share of failures \\
+                    \midrule
+                    Driver did not respond & 2{,}370 & 59.7\% \\
+                    Driver rejected & 1{,}024 & 25.8\% \\
+                    Rider cancelled & 441 & 11.1\% \\
+                    Driver cancelled & 114 & 2.9\% \\
+                    Rider did not show & 19 & 0.5\% \\
+                    \bottomrule
+                \end{tabular}
+            \end{table}
+        \end{column}
+    \end{columns}
+
+    \vspace{0.35cm}
+    \footnotesize
+    Nonresponse and rejection together account for 85.5\% of all 3{,}968
+    failures. Among the 574 post-acceptance failures, \textbf{76.8\% are
+    rider cancellations}, 19.9\% are driver cancellations, and 3.3\% are
+    rider no-shows.
+\end{frame}
+
+\begin{frame}{Conditional model comparison}
+    \begin{table}
+        \centering
+        \caption{In-sample fit of the three funnel-stage logistic models.}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Stage model & McFadden pseudo-$R^2$ & ROC AUC \\
+            \midrule
+            Driver responded & 0.198 & 0.782 \\
+            Accepted among responders & \textbf{0.341} & \textbf{0.864} \\
+            Finished among accepted & 0.053 & 0.651 \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    \footnotesize
+    Response and acceptance show the strongest observed predictor
+    associations. The high acceptance-stage performance also includes driver
+    fixed effects and should not be interpreted as entirely actionable
+    explanation.
+\end{frame}
+
+\begin{frame}{Predictors effect on request acceptance or conclusion}
+    \small
+    \begin{itemize}
+            \setlength{\itemsep}{2pt}
+        \item \textbf{Category:} associated with response and acceptance, but
+            not clearly with completion after acceptance.
+        \item \textbf{Booking hour:} associated with all three stages.
+            Hours 6, 7, and 8 have positive adjusted associations relative to
+            hour 13.
+        \item \textbf{Booking day:} associated with response and acceptance,
+            but not clearly with post-acceptance completion. Friday and
+            Saturday are positive relative to Monday in the overall model.
+        \item \textbf{Coordinates:} simple pickup/dropoff trends show
+            stage-specific associations, but they are not a complete spatial
+            specification.
+        \item \textbf{Scheduled status and payment type:} no clear adjusted
+            associations.
+        \item \textbf{Street distance:} no clear adjusted association
+            overall or at any stage.
+    \end{itemize}
+\end{frame}
+
+\end{document}

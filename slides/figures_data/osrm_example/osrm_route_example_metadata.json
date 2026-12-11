@@ -1,0 +1,24 @@
+{
+  "trip_id": "15160037",
+  "category": "Bolt [Central London]",
+  "status": "Finished",
+  "pickup_lat": 51.498799,
+  "pickup_lon": -0.191303,
+  "dropoff_lat": 51.514609,
+  "dropoff_lon": -0.150274,
+  "recorded_distance_miles": 3.20000004768371,
+  "haversine_distance_miles": 2.075236281870492,
+  "cached_street_distance_miles": 3.1642706593493997,
+  "osrm_distance_meters": 5092.4,
+  "osrm_street_distance_miles": 3.164270659349399,
+  "osrm_duration_seconds": 819.5,
+  "route_point_count": 312,
+  "pickup_road_name": "",
+  "dropoff_road_name": "James Street",
+  "bounds": {
+    "min_lat": 51.498782,
+    "max_lat": 51.515985,
+    "min_lon": -0.198001,
+    "max_lon": -0.150421
+  }
+}
